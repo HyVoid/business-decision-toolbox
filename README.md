@@ -1,99 +1,113 @@
-# BUSINESS DECISION TOOLBOX
+# Business Decision Toolbox
 
-A collection of lightweight business analysis systems
-built with Excel & Google Sheets.
+**A central directory of practical business and technical decision-support tools by [Theseus Workshop](https://github.com/HyVoid/HyVoid).**
 
-These tools do not replace ERP systems,
-BI platforms, or enterprise software.
-
-They productize proven business analysis methods,
-allowing decision makers to transform operational data
-into structured business decisions.
+Browse business decision tools built for Excel & Google Sheets by working area, explore problem-specific repositories for business analysis and decision support, access free small business tools, and share feedback on future improvements.
 
 ---
 
-## Find the Area That Best Matches Your Situation
+## Start Here — Navigate Theseus Workshop
 
-Every business faces different challenges, but most operational decisions fall into a handful of recurring areas.
-
-If any of the situations below sound familiar, start with the corresponding catalog. Each catalog organizes decision-support tools around common business questions, practical analysis methods, and reusable solutions.
-
-| If this sounds familiar... | Explore |
-|---|---|
-| **Revenue is growing, but profit isn't.** Cash is always tight, margins are unclear, or different reports tell different stories. | [💰 Profitability & Financial Decisions](catalog/profitability.md) |
-| **Inventory keeps increasing while products still run out of stock.** Working capital is tied up, replenishment decisions are inconsistent, or warehouse visibility is limited. | [📦 Inventory & Supply Chain Decisions](catalog/inventory.md) |
-| **Marketing budgets continue to grow, but it's difficult to explain what actually drives revenue and profit.** | [📈 Marketing & Growth Decisions](catalog/marketing.md) |
-| **Teams are busy every day, yet operational performance doesn't improve.** Processes are inconsistent, manual work keeps increasing, or resources are difficult to coordinate. | [⚙️ Operations & Resource Decisions](catalog/operations.md) |
-| **Compliance requirements are becoming more complex.** Regulatory changes, tax obligations, audit preparation, or governance activities consume increasing amounts of time and effort. | [📋 Compliance & Risk Decisions](catalog/compliance.md) |
-| **Engineering standards exist, but applying them consistently requires repetitive calculations, manual interpretation, or engineering judgment.** | [🏗️ Engineering & Technical Decisions](catalog/engineering.md) |
-| **Business data exists everywhere, but turning it into reliable decisions remains difficult.** Reports are fragmented, KPIs lack consistency, or decision-makers cannot see the complete picture. | [🧩 Data Architecture & Reporting Systems](catalog/data-architecture.md) |
+| Where to Go | What You Will Find | Link |
+| :--- | :--- | :--- |
+| **About Theseus Workshop** | Brand story, creed, curation standards, and product philosophy | [HyVoid/HyVoid](https://github.com/HyVoid/HyVoid) |
+| **Browse Product Categories** | Index of tools organized across nine business and operational areas | [Jump to Categories](#browse-by-product-category) |
+| **Free Tools & Early Access** | Complete free tools via Gumroad or alternative Google Sheets access | [Jump to Free Resources](#free-tools--early-access) |
+| **Questions & Product Feedback** | Usage questions, workflow ideas, and ongoing product updates | [GitHub Discussions](https://github.com/HyVoid/business-decision-toolbox/discussions) |
 
 ---
 
-## Business Decision Landscape
+## Browse by Product Category
 
-The toolbox is organized around seven recurring categories of business decisions. Rather than grouping tools by software features or technologies, each catalog focuses on a specific decision domain and the business problems commonly encountered within it.
+Select the category that best matches the working problem in front of you. Each category page lists the relevant project repositories, where the underlying business logic, methodology, workflow, and tool scope are documented in detail.
 
-| Business Decision Area | Typical Focus | Catalog |
-|---|---|---|
-| 💰 **Profitability & Financial Decisions** | Profitability analysis, cash flow management, budgeting, investment evaluation, cost allocation, and financial scenario planning. | [Open Catalog](catalog/profitability.md) |
-| 📦 **Inventory & Supply Chain Decisions** | Inventory planning, replenishment, warehouse optimization, SKU analysis, supply chain visibility, and working capital management. | [Open Catalog](catalog/inventory.md) |
-| 📈 **Marketing & Growth Decisions** | Marketing ROI, campaign performance, customer acquisition, growth analysis, attribution, and budget allocation. | [Open Catalog](catalog/marketing.md) |
-| ⚙️ **Operations & Resource Decisions** | Operational efficiency, project management, resource allocation, workflow standardization, KPI management, and business operations. | [Open Catalog](catalog/operations.md) |
-| 📋 **Compliance & Risk Decisions** | Tax compliance, regulatory requirements, audit preparation, governance, and operational risk management. | [Open Catalog](catalog/compliance.md) |
-| 🏗️ **Engineering & Technical Decisions** | Engineering calculations, technical standards, design validation, industrial analysis, and engineering decision support. | [Open Catalog](catalog/engineering.md) |
-| 🧩 **Data Architecture & Reporting Systems** | Reporting frameworks, KPI systems, data modeling, executive dashboards, and decision-ready information architecture. | [Open Catalog](catalog/data-architecture.md) |
+| Your Working Situation | Explore Category |
+| :--- | :--- |
+| Running an online store and working to understand true product or channel profitability? | [E-commerce & Retail](./catalog/ecommerce-retail.md) |
+| Inventory is tying up cash, or purchasing and replenishment decisions feel inconsistent? | [Inventory & Supply Chain](./catalog/inventory-supply-chain.md) |
+| Need to estimate, budget, or control construction projects, quantities, and cash flow? | [Construction & Project Controls](./catalog/construction-project-controls.md) |
+| Evaluating a property acquisition, valuation, rental yield, or operating budget? | [Real Estate & Property](./catalog/real-estate-property.md) |
+| Need clearer visibility into cash flow, working capital, or financial planning? | [Finance & Cash Flow](./catalog/finance-cash-flow.md) |
+| Need to calculate unit costs, separate fixed and variable expenses, or prepare quotes? | [Pricing & Costing](./catalog/pricing-costing.md) |
+| Need to evaluate marketing attribution, campaign performance, or budget allocation? | [Marketing & Media Analytics](./catalog/marketing-media-analytics.md) |
+| Need better structure around labor costing, scheduling, or operating capacity? | [Workforce & Capacity](./catalog/workforce-capacity.md) |
+| Managing manufacturing costs, shop-floor material flow, or industrial calculations? | [Manufacturing & Industrial](./catalog/manufacturing-industrial.md) |
 
-## How This Directory Is Organized
+> **Navigation note:** Cross-domain topics such as regulatory compliance, lean operations, and engineering standards are organized inside the relevant business categories above. Tools that support multiple roles may appear in both a primary category and related categories for easier discovery.
 
-Each category follows the same decision path:
+---
+
+## Free Tools & Early Access
+
+Theseus Workshop provides complete, practical free tools designed to help with specific business and technical decisions.
+
+Our free products are not limited demonstrations. Each tool is intended to deliver standalone practical value within its defined scope, while Early Access releases allow you to test working initial versions and help shape upcoming improvements.
+
+### 1. Get Free Tools Through Gumroad
+Explore the free and early-access collection directly on our store homepage. All listed free products can be obtained at no purchase cost using your email address, without payment or additional access requirements.
+
+→ **[Browse Free Tools on Gumroad](https://theseusworkshop.gumroad.com/)**
+
+### 2. Request a Google Sheets Copy (Alternative Access)
+If you prefer to obtain a free product via a Google Sheets download/access link rather than through Gumroad, post a request in [GitHub Discussions](https://github.com/HyVoid/business-decision-toolbox/discussions) with:
+* The **product repository name or link**
+* The **email address** where you would like to receive the link
+
+We send the requested Google Sheets link within **24 hours** (this is a full alternative access route, not a restricted preview). You are also welcome to share any workflow improvements or features you would like to see added.
+
+> **Privacy & Compatibility Reminder:** GitHub Discussions are publicly visible. Please avoid posting confidential business data or sensitive personal information—you may format your email as `name [at] domain.com` or use a secondary address. For workbooks built with modern Excel dynamic array formulas, downloading the `.xlsx` version for desktop Excel 365 / 2021+ is recommended for full formula behavior.
+
+---
+
+## How the Directory Works
+
+This repository serves strictly as the **navigation index**. Each individual product repository explains the industry problem, analytical method, workflow, and scope boundaries, while Gumroad handles edition details and file delivery.
 
 ```text
-Business Situation
-        ↓
-Business Decision Area
-        ↓
-Decision Questions
-        ↓
-Decision Support Tools
+Business Decision Toolbox (Central Directory)
+           |
+           v
+    Browse Categories (9 Formal Product Lines)
+           |
+           v
+  Find a Relevant Problem
+           |
+           v
+    Product Repository (Industry Logic, Method & Scope)
+           |
+           +-----------------------+
+           |                       |
+           v                       v
+    Learn the Method          Get the Tool
+           |                       |
+           |                       v
+           |                  Gumroad Page
+           |                       |
+           |                       v
+           |                Download / Use
+           |
+           v
+    Share Feedback & Updates (Discussions / Releases)
 ```
 
+---
 
-## Methodology Context
+## Feedback & Product Updates
 
-This toolbox answers: "Which decision system solves my business problem?"
+We improve our tools continuously based on real-world working scenarios. Use the channels below depending on what you need:
 
-For the underlying methodology, positioning, and trust context, visit:
+| Channel | Best Used For | Link |
+| :--- | :--- | :--- |
+| **Questions & Usage Help** | Usage questions, tool fit, workflow guidance, or Google Sheets access requests | [Discussions — Questions](https://github.com/HyVoid/business-decision-toolbox/discussions/categories/q-a) |
+| **Ideas & Workflow Suggestions** | Feature requests, cross-product improvements, or recurring business problems worth solving | [Discussions — Ideas](https://github.com/HyVoid/business-decision-toolbox/discussions/categories/ideas) |
+| **Product Updates** | Ongoing catalog announcements and maintenance updates | [Discussions — Announcements](https://github.com/HyVoid/business-decision-toolbox/discussions/categories/announcements) |
 
-[About Me](https://github.com/HyVoid/About-me)
+### Reporting Issues (Directory vs. Individual Products)
+* **Directory or navigation issue** (broken link, wrong category, missing repository entry, duplicate listing): Please open a catalog issue in [this repository's Issues tab](https://github.com/HyVoid/business-decision-toolbox/issues).
+* **Calculation bug or formula issue in a specific workbook**: Please report it directly inside that **product's dedicated GitHub repository** (Issues or Discussions) so the fix is tracked alongside its version releases.
 
-## Questions, Feedback & Product Updates
+---
 
-This repository is part of the Theseus Workshop collection of lightweight, reusable business decision-support tools. Feedback is welcome, including questions about how to use the workbook, workflow gaps, reproducible calculation problems, and ideas for improving the tool.
-
-- **Questions and usage help:** [Open a discussion](https://github.com/HyVoid/business-decision-toolbox/discussions/categories/questions)
-- **Ideas and workflow suggestions:** [Share an idea](https://github.com/HyVoid/business-decision-toolbox/discussions/categories/ideas)
-- **Product updates:** [Follow product updates](https://github.com/HyVoid/business-decision-toolbox/discussions/categories/product-updates)
-- **Technical bugs:** Use the **Report a bug** issue form in this repository. Please include the workbook / tool version, the relevant workflow area, expected vs. actual result, and reproducible steps.
-
-
-### Reporting a catalog-level issue
-
-This repository is a catalog rather than a single workbook. For a catalog issue, identify the affected category page and the tool entry. For a calculation defect in an individual tool, name that tool's repository so the report can be routed to the correct project.
-
-The current README describes browser-based products as using browser `localStorage`. That statement should be understood at the product level only where the individual tool implementation supports it; do not assume that every linked tool, embedded service, or future integration has identical data handling.
-
-## Privacy & Data Handling Notice
-
-Please use synthetic or adequately de-identified examples when reporting an issue. Do not publish raw workbooks, customer / supplier / employee / tenant / property / investor / production / payroll / transaction records, confidential commercial data, credentials, or screenshots containing sensitive information in public GitHub issues or discussions.
-
-For browser-based tools, do not infer data storage, transmission, or retention behavior from the user interface alone. Review the current implementation and applicable data-handling notes before testing with real business data. When uncertain, use synthetic data only.
-
-## Privacy Policy
-
-ALL product is downloadable to your localstorage for personal use, do NOT reserve any user data
-
-All web-based products do not store any data on the server; all data is saved in the user's browser's localStorage.
-
-The data already contained in all products is sample data used to demonstrate product operation and does not involve any real commercial privacy.
-
+**Theseus Workshop**  
+*Practical Tools. Clear Decisions. Less Repetitive Work.*  
+[Brand Story](https://github.com/HyVoid/HyVoid) · [Gumroad Store](https://theseusworkshop.gumroad.com/) · [Website](https://theseusworkshop.com/)
