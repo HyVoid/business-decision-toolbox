@@ -110,4 +110,4 @@ We improve our tools continuously based on real-world working scenarios. Use the
 
 **Theseus Workshop**  
 *Practical Tools. Clear Decisions. Less Repetitive Work.*  
-[Brand Story](https://github.com/HyVoid/HyVoid) · [Gumroad Store](https://theseusworkshop.gumroad.com/) · [Website](https://theseusworkshop.com/)
+[Brand Story](https://github.com/HyVoid/HyVoid) · [Our Store](https://theseusworkshop.com/) · [Journal](https://blog.theseusworkshop.com/)
