@@ -15,6 +15,7 @@ Practical decision-support tools for property acquisition screening, deal underw
 | **HOA Budget & Cost Allocation Tracker** | Where is our community budget under pressure, and how are shared HOA vendor costs allocated? | Classifies bank and vendor transactions, allocates shared expenses, and flags budget variances or payment anomalies. | [View Repository](https://github.com/HyVoid/hoa-budget-accounting-spreadsheet) |
 | **Homeowner Financial & Maintenance Tracker** | What is the full ongoing cost of owning, maintaining, and renovating a residential property? | Organizes mortgage payments, utilities, HOA dues, maintenance schedules, warranties, and renovation budgets in one place. | [View Repository](https://github.com/HyVoid/homeowner-management-excel-template) |
 | **Assisted Living Facility Cost Allocation Model** | What does each facility truly cost to operate once shared regional and corporate overhead is allocated? | Allocates centralized overhead to individual sites with traceable drivers to produce comparable unit operating costs. | [View Repository](https://github.com/HyVoid/assisted-living-cost-allocation-excel) |
+| **Revenue Management Engine** | How should pricing respond to occupancy, demand, and operating constraints while preserving governance? | Transforms operational data into governed pricing recommendations using occupancy, demand, and operating context. | [View Repository](https://github.com/HyVoid/Revenue-Management-Decision-Engine) |
 <!-- CATALOG:END -->
 
 ## Related Tool Bundles

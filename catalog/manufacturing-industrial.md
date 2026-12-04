@@ -13,6 +13,7 @@ Practical decision-support tools for production material flow, manufacturing cos
 | **Industrial Energy TCO & Fuel Cost Comparison** | Which industrial fuel or energy source delivers the lowest lifecycle cost after equipment efficiency and capital outlay? | Compares natural gas, LPG, electricity, and diesel on useful-energy cost and total cost of ownership (TCO). | [View Repository](https://github.com/HyVoid/industrial-energy-tco-calculator) |
 | **EU PPWR & Packaging EPR Compliance Tracker** | Where do our packaging specifications and supplier evidence have gaps under EU packaging compliance rules? | Structures packaging BOMs, component weights, and supplier documentation across 23 built-in screening rules and review flags. | [View Repository](https://github.com/HyVoid/eu-ppwr-compliance-tracker) |
 | **Custom Label Pricing & Cost Estimator** | How do we quote custom print runs so setup charges and substrate costs are covered across volume tiers? | Calculates setup recovery, material usage, and target margins across six quantity tiers to validate volume discounts. | [View Repository](https://github.com/HyVoid/custom-label-pricing-calculator) |
+| **3D Cargo Loading Simulator** | How should cargo be arranged to use container space efficiently while communicating cost and safety constraints? | Optimizes cargo loading layouts, container capacity, shipping-cost communication, and cargo safety constraints. | [View Repository](https://github.com/HyVoid/Universal-3D-Cargo-Loading-Optimization-Simulator) |
 <!-- CATALOG:END -->
 
 ## Related Categories
