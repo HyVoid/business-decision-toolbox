@@ -4,6 +4,7 @@ Practical decision-support tools for unit cost structures, landed cost reconcili
 
 ## Available Decision Tools
 
+<!-- CATALOG:START -->
 | Decision Tool | Business Question | Primary Capability | Repository |
 | :--- | :--- | :--- | :--- |
 | **B2B Distribution Pricing & Profitability Model** | What is our defensible wholesale price floor after freight, duties, warehousing, discounts, and servicing costs? | Combines landed costs, customer discounts, fulfillment expenses, and working-capital impacts to test order-level margins. | [View Repository](https://github.com/HyVoid/b2b-pricing-landed-cost-excel-model) |
@@ -13,9 +14,10 @@ Practical decision-support tools for unit cost structures, landed cost reconcili
 | **Restaurant Menu Pricing & POS Rules Calculator** | How do custom modifiers and add-ons affect dish margins and POS pricing consistency? | Structures menu and modifier pricing rules, tests customized orders, and flags POS configuration errors before rollout. | [View Repository](https://github.com/HyVoid/restaurant-menu-pricing-template) |
 | **Assisted Living Facility Cost Allocation Model** | What does each facility truly cost to operate once shared regional and corporate overhead is allocated? | Allocates centralized overhead to individual sites with traceable drivers to produce comparable unit operating costs. | [View Repository](https://github.com/HyVoid/assisted-living-cost-allocation-excel) |
 | **Break-Even & Target-Margin Pricing Calculator** | What sales volume is required to cover fixed costs, and how do discounts or cost shifts change target margins? | Evaluates break-even volume, target-margin price floors, and a 25-scenario price/cost sensitivity matrix. | [Store Page](https://theseusworkshop.com/l/rbhex) *(Direct)* |
-| **Food Manufacturing & Recipe Cost Calculator** | What is the fully loaded unit cost and break-even batch size after labor, packaging, waste, utilities, and overhead? | Separates fixed and variable factory costs to connect recipes, production inputs, contribution margin, and SKU profitability. | [View Repository](https://github.com/HyVoid/food-manufacturing-cost-calculator-excel) |
-| **Amazon FBA SKU Profit Calculator** | Is a marketplace SKU still profitable after international shipping, duties, FBA fees, commissions, and ad spend? | Computes net SKU margins across Amazon US, Canada, UK, and Australia including landed costs, storage, and refunds. | [View Repository](https://github.com/HyVoid/amazon-fba-profit-calculator) |
-| **Freight Forwarding Job Costing & Profit Tracker** | How much net margin does each shipment retain after carrier bills, shared booking costs, and FX charges? | Reconciles customer revenue against multi-currency vendor costs and shared charges to calculate shipment-level profit. | [View Repository](https://github.com/HyVoid/freight-forwarder-job-costing-excel) |
+| **Amazon FBA SKU Profit Calculator** | What is the true net profit per SKU after landed costs, FBA fees, ads, and storage? | Calculates SKU-level margins across Amazon US, Canada, UK, and Australia with full fee, duty, advertising, and refund structures. | [View Repository](https://github.com/HyVoid/amazon-fba-profit-calculator) |
+| **Freight Forwarding Job Costing & Profit Tracker** | Which freight bookings and shipments are genuinely profitable after multi-currency vendor bills? | Matches customer revenue, carrier bills, shared booking costs, and foreign currency charges to calculate shipment-level profit. | [View Repository](https://github.com/HyVoid/freight-forwarder-job-costing-excel) |
+| **Food Manufacturing & Recipe Cost Calculator** | What is the true fully loaded cost and break-even volume per SKU once labor, utilities, waste, and overhead are included? | Combines recipes, packaging, production labor, batch shrinkage, and fixed/variable factory overhead into SKU unit economics. | [View Repository](https://github.com/HyVoid/food-manufacturing-cost-calculator-excel) |
+<!-- CATALOG:END -->
 
 ## Related Categories
 

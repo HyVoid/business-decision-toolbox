@@ -4,6 +4,7 @@ Practical decision-support tools for quantity takeoffs, tender estimating, BOQ p
 
 ## Available Decision Tools
 
+<!-- CATALOG:START -->
 | Decision Tool | Business Question | Primary Capability | Repository |
 | :--- | :--- | :--- | :--- |
 | **Construction Estimating & BOQ Pricing Workbench** | How do we turn varying client BOQs into consistent, profit-protected bids and reusable company rates? | Standardizes assembly-based pricing from client BOQs into structured tender summaries and WBS-ready budgets. | [View Repository](https://github.com/HyVoid/construction-estimating) |
@@ -19,7 +20,8 @@ Practical decision-support tools for quantity takeoffs, tender estimating, BOQ p
 | **Construction Monthly CVR & Accruals Workbook** | What is true monthly project profitability once WIP, site accruals, and variation risks are reconciled? | Organizes monthly cost-value reconciliation, accruals, margin-drift alerts, and Estimate at Completion (EAC) forecasting. | [View Repository](https://github.com/HyVoid/construction-cvr-accruals-excel-template) |
 | **Construction Job Costing & Labor Utilization Tracker** | How are crew hours, non-billable time, and site expenses affecting profitability by project and client? | Converts timesheets and project records into labor costs, staff utilization, and client-level profitability views. | [View Repository](https://github.com/HyVoid/construction-job-costing-excel-template) |
 | **Project Timesheet & Labor Cost Tracker** | How much actual labor cost and non-billable overhead is each project absorbing? | Turns exported employee timesheets into project-level labor costing, billable utilization, and overhead allocation summaries. | [View Repository](https://github.com/HyVoid/project-timesheet-cost-calculator-excel) |
-| **Crew Scheduling & Capacity Planner** | Where do overlapping site schedules create crew shortages or labor overload in upcoming weeks? | Maps weekly crew demand against available capacity across overlapping projects before committing labor schedules. | [View Repository](https://github.com/HyVoid/crew-scheduling-excel-template) |
+| **Crew Scheduling & Capacity Planner** | Where do overlapping jobs create crew capacity shortages or labor bottlenecks in upcoming weeks? | Tracks weekly crew demand, available labor capacity, and schedule collisions across concurrent projects. | [View Repository](https://github.com/HyVoid/crew-scheduling-excel-template) |
+<!-- CATALOG:END -->
 
 ## Related Tool Bundles
 

@@ -4,6 +4,7 @@ Practical decision-support tools for property acquisition screening, deal underw
 
 ## Available Decision Tools
 
+<!-- CATALOG:START -->
 | Decision Tool | Business Question | Primary Capability | Repository |
 | :--- | :--- | :--- | :--- |
 | **All-in-One Real Estate Investment Calculator** | How do cash flows, financing, tax timing, DSCR, and XIRR perform across different property deal strategies? | Models 60-month rentals, fix-and-flips, BRRRR deals, short-term rentals, and ground-up builds with scenario stress testing. | [View Repository](https://github.com/HyVoid/Real-Estate-Valuation-all-in-one-calculator) |
@@ -13,7 +14,8 @@ Practical decision-support tools for property acquisition screening, deal underw
 | **Rental Property Operations & Vacancy Tracker** | Which leases are expiring soon, where are maintenance costs rising, and how is portfolio occupancy performing? | Centralizes leases, tenant records, maintenance logs, occupancy rates, and upcoming vacancy alerts across rental properties. | [View Repository](https://github.com/HyVoid/rental-property-management-excel-template) |
 | **HOA Budget & Cost Allocation Tracker** | Where is our community budget under pressure, and how are shared HOA vendor costs allocated? | Classifies bank and vendor transactions, allocates shared expenses, and flags budget variances or payment anomalies. | [View Repository](https://github.com/HyVoid/hoa-budget-accounting-spreadsheet) |
 | **Homeowner Financial & Maintenance Tracker** | What is the full ongoing cost of owning, maintaining, and renovating a residential property? | Organizes mortgage payments, utilities, HOA dues, maintenance schedules, warranties, and renovation budgets in one place. | [View Repository](https://github.com/HyVoid/homeowner-management-excel-template) |
-| **Assisted Living Facility Cost Allocation Model** | What is the true site-level operating margin once centralized management and corporate overhead are allocated fairly? | Distributes shared regional and corporate overhead across individual facilities using traceable allocation rules. | [View Repository](https://github.com/HyVoid/assisted-living-cost-allocation-excel) |
+| **Assisted Living Facility Cost Allocation Model** | What does each facility truly cost to operate once shared regional and corporate overhead is allocated? | Allocates centralized overhead to individual sites with traceable drivers to produce comparable unit operating costs. | [View Repository](https://github.com/HyVoid/assisted-living-cost-allocation-excel) |
+<!-- CATALOG:END -->
 
 ## Related Tool Bundles
 
