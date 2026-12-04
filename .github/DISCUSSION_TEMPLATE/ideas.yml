@@ -3,43 +3,89 @@ body:
   - type: markdown
     attributes:
       value: |
-        Start with the recurring business problem and desired decision—not only a requested spreadsheet feature.
+        We build and refine **Theseus Workshop** tools around real recurring working problems—starting from the business context and practical constraints before designing any spreadsheet structure.
+
+        Use this form to suggest improvements to an existing tool, highlight a workflow blind spot, or propose a recurring problem worth solving together.
+
+        > **Public visibility reminder:** GitHub Discussions are publicly visible. Please keep examples anonymized and avoid sharing confidential company data.
+
+  - type: dropdown
+    id: business_area
+    attributes:
+      label: Related business area
+      description: Choose the category closest to your working scenario.
+      options:
+        - E-commerce & Retail
+        - Inventory & Supply Chain
+        - Construction & Project Controls
+        - Real Estate & Property
+        - Finance & Cash Flow
+        - Pricing & Costing
+        - Marketing & Media Analytics
+        - Workforce & Capacity
+        - Manufacturing & Industrial
+        - Cross-category / New area
+    validations:
+      required: true
+
+  - type: input
+    id: existing_tool
+    attributes:
+      label: Existing product name or GitHub repository URL (optional)
+      description: Leave blank if you are suggesting a brand-new tool rather than an improvement to an existing one.
+      placeholder: "https://github.com/HyVoid/..."
+    validations:
+      required: false
+
   - type: textarea
     id: business_context
     attributes:
-      label: Business context
-      description: What business situation or workflow does this concern?
+      label: 1. Business Context
+      description: What industry, team setup, or day-to-day working environment does this scenario come from?
+      placeholder: "Example: Small commercial contractor managing 4–6 overlapping jobs with a lean project team..."
     validations:
       required: true
+
   - type: textarea
     id: recurring_problem
     attributes:
-      label: Recurring problem
-      description: What difficulty repeats today?
+      label: 2. Recurring Problem
+      description: What repeated difficulty, blind spot, or decision friction keeps appearing in this workflow?
+      placeholder: "Example: Subcontractor quotes arrive in different formats, making like-for-like scope comparison slow and error-prone..."
     validations:
       required: true
+
   - type: textarea
     id: current_constraints
     attributes:
-      label: Current constraints
-      description: Which rules, process limits, data gaps, or system constraints matter?
+      label: 3. Current Constraints
+      description: What rules, industry standards, company procedures, software environments, or data export formats do you work within?
+      placeholder: "Example: Raw data comes from weekly CSV exports; team uses desktop Excel 365 without VBA macros..."
     validations:
-      required: true
+      required: false
+
   - type: textarea
     id: desired_outcome
     attributes:
-      label: Desired outcome
-      description: What decision or task should become easier?
+      label: 4. Desired Outcome
+      description: What specific decision, comparison, or output would you like to reach more clearly and reliably?
+      placeholder: "Example: Clearly identify missing scope items and flag rate outliers before awarding a subcontract..."
     validations:
       required: true
+
   - type: textarea
     id: improvement_suggestion
     attributes:
-      label: Improvement suggestion
-      description: What should change in an existing product, or what new tool might help?
+      label: 5. Improvement or Tool Suggestion
+      description: What feels missing from an existing tool, or what kind of lightweight workflow would best support this task?
+      placeholder: "Share any workflow ideas, edge cases, or outputs that would make this practical in real use..."
     validations:
-      required: false
-  - type: markdown
+      required: true
+
+  - type: checkboxes
+    id: privacy_acknowledgement
     attributes:
-      value: |
-        **Privacy reminder:** Use synthetic or anonymized examples. Do not include confidential business data.
+      label: Public posting check
+      options:
+        - label: I understand this Discussion is publicly visible and have kept all examples free of confidential business or personal data.
+          required: true

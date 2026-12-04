@@ -1,40 +1,59 @@
-name: Catalog issue
-description: Report a broken link, incorrect category, missing entry, duplicate listing, or navigation problem.
+name: "Catalog & Navigation Issue"
+description: "Report a broken link, wrong category, missing repository entry, duplicate listing, or navigation error in this central directory."
 title: "[Catalog] "
+labels: ["catalog"]
 body:
   - type: markdown
     attributes:
       value: |
-        This form is for the central directory only. Report calculation or workbook defects in the relevant product repository.
+        This issue form is strictly for **directory and navigation issues** in `business-decision-toolbox` (such as broken links, wrong category placement, missing entries, or duplicate listings).
+
+        - **Calculation bug or formula error in a specific workbook?** Please open an issue directly inside **that product's dedicated GitHub repository** so it is tracked alongside its version releases.
+        - **Usage question, Google Sheets request, or workflow idea?** Please use [GitHub Discussions](https://github.com/HyVoid/business-decision-toolbox/discussions).
+
   - type: dropdown
-    id: problem_area
+    id: issue_type
     attributes:
-      label: Problem area
+      label: Type of directory issue
       options:
         - Broken link
-        - Incorrect category
+        - Incorrect category assignment
         - Missing repository entry
         - Duplicate listing
-        - Incorrect navigation
-        - Other directory issue
+        - Incorrect navigation or typo
     validations:
       required: true
+
   - type: input
-    id: affected_url
+    id: affected_file
     attributes:
-      label: Affected page or repository URL
+      label: Affected page or file
+      description: Where in this central directory did you spot the issue?
+      placeholder: "e.g., README.md, catalog/finance-cash-flow.md, catalog/tool-catalog.csv"
     validations:
       required: true
+
+  - type: input
+    id: related_repo
+    attributes:
+      label: Related product repository URL (if applicable)
+      placeholder: "https://github.com/HyVoid/..."
+    validations:
+      required: false
+
   - type: textarea
-    id: expected_actual
+    id: issue_details
     attributes:
-      label: Expected and actual result
+      label: What needs to be corrected?
+      description: Briefly explain what is currently displayed and what should be shown instead.
+      placeholder: "Example: The link for [Tool Name] under Finance & Cash Flow returns a 404..."
     validations:
       required: true
-  - type: textarea
-    id: safe_example
+
+  - type: checkboxes
+    id: scope_check
     attributes:
-      label: Safe reproduction details
-      description: Use public links or synthetic examples only. Do not include confidential business data.
-    validations:
-      required: true
+      label: Scope check
+      options:
+        - label: I confirm this is a directory or navigation issue in business-decision-toolbox (not a formula or calculation issue inside a specific workbook).
+          required: true

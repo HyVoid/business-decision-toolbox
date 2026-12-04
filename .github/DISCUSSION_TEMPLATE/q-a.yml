@@ -1,0 +1,71 @@
+title: "[Question] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Welcome to the **Theseus Workshop** Q&A space.
+
+        Use this form for **usage questions, tool-fit inquiries, workflow guidance, or alternative Google Sheets access requests** for free tools (sent within 24 hours as a full alternative access link, not a restricted preview).
+
+        > **Note on workbook bugs:** If you found a calculation bug or formula error inside a specific workbook, please report it in **that product's dedicated GitHub repository** so the fix is tracked alongside its releases.
+        >
+        > **Public visibility reminder:** GitHub Discussions are publicly visible. Please avoid sharing confidential company numbers, client names, or sensitive personal details.
+
+  - type: dropdown
+    id: help_type
+    attributes:
+      label: What type of help are you looking for?
+      options:
+        - Usage question or workflow guidance
+        - Checking whether a tool fits my working situation
+        - Request a free Google Sheets copy (alternative access)
+        - General question about Theseus Workshop or this directory
+    validations:
+      required: true
+
+  - type: input
+    id: product_name
+    attributes:
+      label: Product or tool name
+      description: Enter the name of the tool you are using or asking about.
+      placeholder: "e.g., DIN 743 Shaft Sizing Toolkit, 16-Week Rolling Cash Flow Forecast"
+    validations:
+      required: true
+
+  - type: input
+    id: repository_url
+    attributes:
+      label: Product GitHub repository URL
+      description: Paste the link to the specific product repository if available.
+      placeholder: "https://github.com/HyVoid/..."
+    validations:
+      required: false
+
+  - type: textarea
+    id: working_task
+    attributes:
+      label: What specific work or task are you performing?
+      description: Briefly describe the decision, calculation, or workflow you are working through (no confidential figures needed).
+      placeholder: "Example: Preparing a 12-week cash forecast with open supplier purchase orders..."
+    validations:
+      required: true
+
+  - type: textarea
+    id: question_details
+    attributes:
+      label: What is unclear, or what would you like help with?
+      description: |
+        Describe your question clearly.
+        - **If requesting a free Google Sheets copy:** please include an email address for delivery within 24 hours (you may format it as `name [at] domain.com` or use a secondary address for privacy). You are also welcome to note any workflow improvements you would find useful.
+        - **Compatibility tip:** For workbooks built with modern Excel dynamic array formulas, downloading as `.xlsx` and opening in desktop Excel 365 / 2021+ is recommended for full formula behavior.
+      placeholder: "Share the specific question, step where you got stuck, or your Google Sheets access request..."
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: privacy_acknowledgement
+    attributes:
+      label: Public posting check
+      options:
+        - label: I understand this Discussion is publicly visible and have not included confidential business data or sensitive personal information.
+          required: true

@@ -1,14 +1,17 @@
 blank_issues_enabled: false
 contact_links:
-- name: 🛍️ Browse free tools and early access
-  url: https://theseusworkshop.gumroad.com/
-  about: Find the current free product collection and delivery options.
-- name: Questions & Usage Help
-  url: https://github.com/HyVoid/business-decision-toolbox/discussions/categories/questions
-  about: Ask usage questions, workflow questions, or Google Sheets access questions.
-- name: Ideas & Workflow Suggestions
-  url: https://github.com/HyVoid/business-decision-toolbox/discussions/categories/ideas
-  about: Suggest workflow improvements or new decision-support tools.
-- name: Product Updates
-  url: https://github.com/HyVoid/business-decision-toolbox/discussions/categories/product-updates
-  about: Follow catalog and product maintenance updates.
+  - name: "Questions, Usage Help & Google Sheets Access"
+    url: "https://github.com/HyVoid/business-decision-toolbox/discussions"
+    about: "Ask usage questions, check tool fit, or request a free Google Sheets copy (delivered within 24 hours)."
+  - name: "Ideas & Workflow Suggestions"
+    url: "https://github.com/HyVoid/business-decision-toolbox/discussions/categories/ideas"
+    about: "Share a recurring working problem, suggest workflow improvements, or propose a new practical tool."
+  - name: "Free Tools & Early Access Collection"
+    url: "https://theseusworkshop.gumroad.com/"
+    about: "Browse and access complete free tools and Early Access releases directly on the Theseus Workshop store homepage."
+  - name: "Report a Calculation Bug in a Specific Workbook"
+    url: "https://github.com/HyVoid/business-decision-toolbox#browse-by-product-category"
+    about: "Formula and workbook issues are tracked inside each product's dedicated GitHub repository."
+  - name: "About Theseus Workshop"
+    url: "https://github.com/HyVoid/HyVoid"
+    about: "Read our brand story, curation standards, and product philosophy."
