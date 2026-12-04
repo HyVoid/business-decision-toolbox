@@ -1,0 +1,46 @@
+name: Discover New Product Candidates (Human-Reviewed)
+
+on:
+  schedule:
+    - cron: "0 2 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: candidate-discovery-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  discover-candidates:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Scan candidates and verify catalog links
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python scripts/update_catalog.py
+      - name: Commit candidate queue updates if changed
+        run: |
+          if [ ! -f catalog/candidate-queue.csv ]; then
+            echo "No candidate queue file to commit."
+            exit 0
+          fi
+          if git diff --quiet -- catalog/candidate-queue.csv && [ -z "$(git ls-files --others --exclude-standard catalog/candidate-queue.csv)" ]; then
+            echo "Candidate queue is already up to date."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add catalog/candidate-queue.csv
+          git commit -m "chore(catalog): update candidate review queue"
+          git pull --rebase origin "${GITHUB_REF_NAME}"
+          git push origin "HEAD:${GITHUB_REF_NAME}"

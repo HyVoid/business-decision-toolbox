@@ -1,45 +1,27 @@
 #!/usr/bin/env python3
-"""update_catalog.py -- Daily upstream scan that keeps catalog/tool-catalog.csv fresh.
+"""update_catalog.py -- Candidate discovery & link health check (READ-ONLY on tool-catalog.csv).
 
-This is the automated port of the WorkBuddy "update GitHub catalog" four-phase
-workflow. It runs inside GitHub Actions (see .github/workflows/update-catalog-daily.yml)
-and is completely independent of the existing scripts/sync_catalog.py, which
-regenerates the catalog/*.md pages AFTER this script updates the CSV. The two
-form a chain: update-catalog-daily commits a new CSV -> the existing
-"sync-catalog.yml" workflow picks up the CSV change and regenerates the md pages.
+Replaces the legacy auto-overwrite + LLM classification pipeline with a safe
+human-in-the-loop workflow aligned with the 9-category product directory:
 
-Pipeline:
-  Phase 1  List all public non-fork, non-archived repos of OWNER.
-  Phase 2  Diff against catalog/tool-catalog.csv:
-             - in API list but not in CSV   -> NEW    (goes to Phase 3)
-             - in CSV but not in API list   -> fetch /repos/OWNER/<old>:
-                 200 with a different `name` -> RENAMED (keep the row, update
-                 repo_name/repository_url only); 404 -> DELETED (drop the row).
-               Note: GitHub search does not surface old names of renamed repos,
-               which is exactly why the redirect probe above is required before
-               declaring anything deleted.
-  Phase 3  For each NEW repo: fetch README, classify primary_domain by keyword
-           hit counts (an LLM tie-break resolves near-draws, matching the
-           project rule "top count is 0 or the top two are within 2 -> judge
-           from the README as a whole"), then generate "Helps You Decide" and
-           "Primary Capability" via GitHub Models. An LLM failure aborts the
-           whole run -- placeholder rows must never land in the catalog.
-  Phase 4  If anything changed: archive a dated snapshot to
-           catalog/history/tool-catalog-YYYY-MM-DD.csv and overwrite
-           catalog/tool-catalog.csv. Unchanged days write nothing at all, so
-           the history folder records actual catalog changes, not daily noise.
-
-CSV conventions (identical to the manual workflow):
-  UTF-8 without BOM, LF line endings, header row
-  repo_name,primary_domain,navigation_domains,Helps You Decide,Primary Capability,repository_url
-  Existing rows are NEVER rewritten (renames only update the name/url pair),
-  so hand-curated wording in the CSV always survives automated runs.
+  1. NEVER modifies catalog/tool-catalog.csv or catalog/*.md.
+  2. Reads catalog/tool-catalog.csv (6-column schema) and matches existing entries
+     by normalized GitHub repository URL, safely ignoring direct Store URLs.
+  3. Scans public, non-fork, non-archived repositories under OWNER and excludes
+     known non-product repos (brand story, central directory, etc.) plus any
+     repo manually marked `ignored` in catalog/candidate-queue.csv.
+  4. Writes newly discovered repositories into catalog/candidate-queue.csv with
+     status `pending_review` and a lightweight 9-category keyword hint (no LLM
+     calls, no external API keys, and zero risk of brand-voice drift).
+  5. Marks previously queued candidates as `indexed` automatically once their
+     repository URL appears in catalog/tool-catalog.csv.
+  6. Probes indexed GitHub URLs missing from the active public list and reports
+     renames or 404/archived alerts for manual review (never auto-deletes).
 """
 
 from __future__ import annotations
 
 import argparse
-import base64
 import csv
 import json
 import os
@@ -48,170 +30,133 @@ import sys
 import time
 import urllib.error
 import urllib.request
+from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
+from typing import Dict, List, Sequence, Set, Tuple
 
 # --------------------------------------------------------------------------
 # Configuration
 # --------------------------------------------------------------------------
 
 OWNER = "HyVoid"
+API_BASE = "https://api.github.com"
 
-# Repos that must never enter the catalog. About-me is a personal intro page,
-# business-decision-toolbox hosts this catalog itself, and
-# Affiliate-Program-Collaborations is an affiliate/collaboration program page
-# rather than a decision tool. Extend this set if similar non-tool repos appear.
-EXCLUDED_REPOS = {
-    "About-me",
+# Public repositories that are intentionally NOT products in the catalog.
+# Brand story repo (HyVoid) and this central navigation hub are permanently excluded.
+EXCLUDED_REPOS: Set[str] = {
+    "hyvoid",
+    "about-me",
     "business-decision-toolbox",
-    "Affiliate-Program-Collaborations",
+    "affiliate-program-collaborations",
 }
 
 ROOT = Path(__file__).resolve().parents[1]
 CATALOG_DIR = ROOT / "catalog"
-HISTORY_DIR = CATALOG_DIR / "history"
-CSV_PATH = CATALOG_DIR / "tool-catalog.csv"
+CATALOG_CSV_PATH = CATALOG_DIR / "tool-catalog.csv"
+QUEUE_CSV_PATH = CATALOG_DIR / "candidate-queue.csv"
 
-CSV_COLUMNS = [
-    "repo_name",
-    "primary_domain",
-    "navigation_domains",
-    "Helps You Decide",
-    "Primary Capability",
+QUEUE_COLUMNS: Tuple[str, ...] = (
+    "status",
+    "github_repo",
     "repository_url",
-]
+    "discovered_date",
+    "suggested_primary_category",
+    "repo_description",
+    "review_notes",
+)
 
-API_BASE = "https://api.github.com"
+# Lightweight keyword hints mapped strictly to the 9 official category slugs.
+# Used ONLY as a starting suggestion inside candidate-queue.csv for human review.
+CATEGORY_HINTS: Dict[str, Tuple[str, ...]] = {
+    "ecommerce-retail": (
+        "amazon", "fba", "shopify", "etsy", "ecommerce", "e-commerce",
+        "marketplace", "sqp", "wbr", "seller central", "dtc", "vat", "retail",
+    ),
+    "inventory-supply-chain": (
+        "inventory", "reorder", "replenish", "warehouse", "3pl", "atp",
+        "fulfillment", "freight", "forwarder", "supply chain", "cin7", "stock",
+    ),
+    "construction-project-controls": (
+        "construction", "boq", "qto", "rebar", "bbs", "aia", "cvr", "tender",
+        "bid", "tunnel", "plumbing", "hvac", "s-curve", "estimating", "takeoff",
+    ),
+    "real-estate-property": (
+        "real estate", "multifamily", "property", "rental", "hoa", "homeowner",
+        "rtl", "loan sizer", "brrrr", "underwriting", "feasibility", "vacancy",
+    ),
+    "finance-cash-flow": (
+        "cash flow", "cashflow", "financial model", "3-statement", "mrr",
+        "burn rate", "runway", "nav", "investment pool", "loan", "accounting",
+        "invoice allocation", "multi-entity",
+    ),
+    "pricing-costing": (
+        "pricing", "landed cost", "margin", "break-even", "breakeven",
+        "menu pricing", "label pricing", "cost allocation", "deduction",
+    ),
+    "marketing-media-analytics": (
+        "marketing", "attribution", "tiktok", "roas", "media buying",
+        "affiliate", "ftd", "ad spend", "campaign", "crm",
+    ),
+    "workforce-capacity": (
+        "workforce", "payroll", "crew", "scheduling", "timesheet",
+        "employee performance", "flight duty", "capacity", "fte",
+    ),
+    "manufacturing-industrial": (
+        "manufacturing", "mrp", "kanban", "shop-floor", "din 743", "shaft",
+        "industrial", "energy tco", "ppwr", "epr", "packaging", "recipe cost",
+    ),
+}
 
-def _env_or(name: str, default: str) -> str:
-    """Environment variable with a fallback that also covers EMPTY values.
+GITHUB_REPO_URL_RE = re.compile(
+    rf"^https?://github\.com/{re.escape(OWNER)}/([^/?#]+?)(?:\.git)?/?$",
+    re.IGNORECASE,
+)
 
-    GitHub Actions renders undefined `vars.*`/`secrets.*` as empty strings in
-    the env block, so os.environ.get(name, default) would return "" instead
-    of the default. Strip and treat blank as unset.
-    """
-    value = os.environ.get(name, "").strip()
-    return value or default
-
-
-# LLM inference for new-repo classification. Any OpenAI-compatible
-# /chat/completions endpoint works (DeepSeek, OpenRouter, Groq, Google AI
-# Studio, Azure Foundry, ...). GitHub Models was retired on 2026-07-30 and
-# can no longer be used here. Default: DeepSeek (cheap, JSON mode supported).
-# Configure via environment variables in the workflow; see
-# .github/workflows/update-catalog-daily.yml.
-LLM_BASE_URL = _env_or("LLM_BASE_URL", "https://api.deepseek.com/v1").rstrip("/")
-LLM_MODEL = _env_or("LLM_MODEL", "deepseek-chat")
-LLM_CHAT_URL = f"{LLM_BASE_URL}/chat/completions"
-
-# Timeout / retry tuning for all HTTP calls.
 HTTP_TIMEOUT = 30
 HTTP_RETRIES = 3
 
-# --------------------------------------------------------------------------
-# Domain keyword tables (from the project's domain_keywords reference)
-# --------------------------------------------------------------------------
 
-DOMAIN_KEYWORDS: dict[str, list[str]] = {
-    "profitability": [
-        "cash flow", "margin", "revenue", "valuation", "budget", "loan",
-        "currency", "investment", "acquisition model", "unitization", "pricing",
-        "profit", "nav", "net asset value", "return on", "ebitda", "forecasting",
-        "liquidity",
-    ],
-    "inventory": [
-        "inventory", "sku", "stockout", "reorder", "replenish", "cargo",
-        "warehouse", "safety stock", "cin7", "stock level", "purchase order",
-        "demand signal", "pre-order", "return rate", "allocation", "assortment",
-        "stock exposure",
-    ],
-    "marketing": [
-        "campaign", "attribution", "crm", "engagement", "ad spend", "paid media",
-        "marketing", "membership", "channel", "conversion", "keyword", "ctr",
-        "cvr", "acos", "ppc", "amazon seller", "shopify", "tiktok",
-    ],
-    "operations": [
-        "dispatch", "schedule", "field service", "operations", "workflow",
-        "kpi dashboard", "audit", "project time", "project cost", "wedding",
-        "restaurant", "lawn care", "order tracking", "settlement tracking",
-        "construction management", "progress billing", "change order",
-        "performance review",
-    ],
-    "compliance": [
-        "vat", "tax", "compliance", "aviation", "iif", "regulation", "filing",
-        "recken", "regulatory", "jurisdiction", "filing return", "declaration",
-    ],
-    "engineering": [
-        "shaft", "din 743", "fatigue", "structural", "construction estimat",
-        "aia", "construction cost", "shaft calculation", "engineering decision",
-        "tender", "bid preparation", "assembly",
-    ],
-}
+@dataclass(frozen=True)
+class RepoInfo:
+    """Metadata for one public, non-fork, non-archived GitHub repository."""
 
-# data-architecture is never a primary_domain; it is only appended to
-# navigation_domains when the README shows data-unification intent.
-DATA_ARCH_FEATURES = [
-    "multi-source", "unified data", "cross-system", "data pipeline",
-    "data normalization", "data standardization", "data cleaning",
-    "single source of truth", "unified fact table", "data integration",
-    "standardize", "standardized",
-]
+    name: str
+    html_url: str
+    description: str
+    topics: Tuple[str, ...]
 
-VALID_DOMAINS = list(DOMAIN_KEYWORDS.keys())
+    @property
+    def slug_lower(self) -> str:
+        return self.name.strip().lower()
+
 
 # --------------------------------------------------------------------------
-# Small helpers
+# Logging & HTTP helpers
 # --------------------------------------------------------------------------
 
 
 def log(message: str) -> None:
+    """Print progress logs immediately for GitHub Actions visibility."""
     print(message, flush=True)
 
 
-def fail(message: str) -> "NoReturn":  # type: ignore[name-defined]
-    print(f"update_catalog.py: {message}", file=sys.stderr)
-    raise SystemExit(1)
-
-
 def github_token() -> str:
-    token = os.environ.get("GITHUB_TOKEN", "").strip()
-    if not token:
-        fail("GITHUB_TOKEN is not set (GitHub Actions provides it automatically)")
-    return token
+    """Read optional GITHUB_TOKEN (recommended to avoid low unauthenticated limits)."""
+    return os.environ.get("GITHUB_TOKEN", "").strip()
 
 
-def llm_api_key() -> str:
-    key = os.environ.get("LLM_API_KEY", "").strip()
-    if not key:
-        fail(
-            "LLM_API_KEY is not set. A new repository needs LLM classification, "
-            "which requires an OpenAI-compatible inference provider (GitHub "
-            "Models was retired 2026-07-30). Add LLM_API_KEY (and optionally "
-            "LLM_BASE_URL / LLM_MODEL) as a repository secret -- see the "
-            "comments in .github/workflows/update-catalog-daily.yml. Days with "
-            "no new repositories run fine without it."
-        )
-    return key
-
-
-def http_json(url: str, token: str, *, method: str = "GET", payload: dict | None = None, github_api: bool = True) -> tuple[int, object]:
-    """Perform an HTTP request with retries; return (status, parsed_json_or_None).
-
-    4xx responses are returned as-is (callers branch on the status); network
-    errors and 5xx are retried with backoff. github_api=False drops the
-    GitHub-specific headers so the same helper also works for the
-    OpenAI-compatible LLM endpoint.
-    """
-    body = json.dumps(payload).encode() if payload is not None else None
+def http_json(url: str, token: str) -> Tuple[int, object]:
+    """Fetch JSON from the GitHub API with exponential backoff on 5xx/network errors."""
     last_error: Exception | None = None
     for attempt in range(1, HTTP_RETRIES + 1):
-        request = urllib.request.Request(url, data=body, method=method)
-        request.add_header("Authorization", f"Bearer {token}")
-        if github_api:
-            request.add_header("Accept", "application/vnd.github+json")
-            request.add_header("X-GitHub-Api-Version", "2022-11-28")
-        if body is not None:
-            request.add_header("Content-Type", "application/json")
+        request = urllib.request.Request(url, method="GET")
+        request.add_header("Accept", "application/vnd.github+json")
+        request.add_header("X-GitHub-Api-Version", "2022-11-28")
+        request.add_header("User-Agent", "Theseus-Workshop-Candidate-Discovery")
+        if token:
+            request.add_header("Authorization", f"Bearer {token}")
+
         try:
             with urllib.request.urlopen(request, timeout=HTTP_TIMEOUT) as response:
                 raw = response.read().decode("utf-8", errors="replace")
@@ -223,312 +168,246 @@ def http_json(url: str, token: str, *, method: str = "GET", payload: dict | None
                     return error.code, (json.loads(raw) if raw else None)
                 except json.JSONDecodeError:
                     return error.code, None
-            last_error = error  # 5xx: retry
+            last_error = error
         except (urllib.error.URLError, TimeoutError) as error:
-            last_error = error  # network: retry
+            last_error = error
+
         if attempt < HTTP_RETRIES:
             time.sleep(2 * attempt)
-    raise RuntimeError(f"HTTP {method} {url} failed after {HTTP_RETRIES} attempts: {last_error}")
+
+    raise RuntimeError(
+        f"GitHub API GET {url} failed after {HTTP_RETRIES} attempts: {last_error}"
+    )
 
 
 # --------------------------------------------------------------------------
-# Phase 1 -- list repositories
+# GitHub scanning & catalog reading
 # --------------------------------------------------------------------------
 
 
-def list_repos(token: str) -> list[str]:
-    """Return all public non-fork, non-archived repo names for OWNER."""
-    names: list[str] = []
+def list_public_repos(token: str) -> List[RepoInfo]:
+    """Return all public, non-fork, non-archived repositories owned by OWNER."""
+    repos: List[RepoInfo] = []
     page = 1
+
     while True:
-        status, data = http_json(
-            f"{API_BASE}/users/{OWNER}/repos?per_page=100&page={page}&type=owner",
-            token,
-        )
+        url = f"{API_BASE}/users/{OWNER}/repos?per_page=100&page={page}&type=owner"
+        status, data = http_json(url, token)
         if status != 200 or not isinstance(data, list):
-            fail(f"could not list repos for {OWNER} (HTTP {status})")
+            raise RuntimeError(f"Failed to list repos for {OWNER} (HTTP {status}).")
         if not data:
             break
-        for repo in data:
-            if repo.get("fork") or repo.get("archived") or repo.get("private"):
+
+        for item in data:
+            if not isinstance(item, dict):
                 continue
-            names.append(repo["name"])
+            if item.get("fork") or item.get("archived") or item.get("private"):
+                continue
+
+            name = str(item.get("name") or "").strip()
+            if not name:
+                continue
+            html_url = str(
+                item.get("html_url") or f"https://github.com/{OWNER}/{name}"
+            ).strip()
+            description = " ".join(str(item.get("description") or "").split())
+            raw_topics = item.get("topics") or []
+            topics = tuple(str(t).strip().lower() for t in raw_topics if str(t).strip())
+
+            repos.append(
+                RepoInfo(
+                    name=name,
+                    html_url=html_url,
+                    description=description,
+                    topics=topics,
+                )
+            )
+
         if len(data) < 100:
             break
         page += 1
-    return sorted(set(names))
+
+    return sorted(repos, key=lambda r: r.slug_lower)
 
 
-# --------------------------------------------------------------------------
-# Phase 2 -- rename/delete detection
-# --------------------------------------------------------------------------
+def extract_github_slug(url: str) -> str | None:
+    """Extract lowercase repository slug if URL points to OWNER's GitHub repo."""
+    match = GITHUB_REPO_URL_RE.match(url.strip())
+    if not match:
+        return None
+    return match.group(1).strip().lower()
 
 
-def probe_missing_repo(repo_name: str, token: str) -> str | None:
-    """For a CSV row whose repo is absent from the API listing, decide whether
-    the repo was renamed or deleted.
+def load_indexed_repos(catalog_csv: Path) -> Dict[str, str]:
+    """Read catalog/tool-catalog.csv (read-only) and return {slug_lower: display_name}.
 
-    Returns the NEW name for a rename, or None for a confirmed deletion.
-    A 200 whose `name` equals the old name means the listing was stale --
-    treat that as "still exists" and keep the row unchanged.
+    Non-GitHub URLs (such as direct Gumroad store entries) are skipped cleanly.
     """
-    status, data = http_json(f"{API_BASE}/repos/{OWNER}/{repo_name}", token)
-    if status == 404:
-        return None  # confirmed deleted
-    if status == 200 and isinstance(data, dict):
-        current = data.get("name", "")
-        if current and current != repo_name:
-            return current  # renamed: GitHub followed the redirect for us
-        return repo_name  # still exists under the same name (stale listing)
-    fail(f"unexpected HTTP {status} while probing {repo_name}")
+    if not catalog_csv.exists():
+        raise FileNotFoundError(f"Official catalog CSV not found: {catalog_csv}")
 
-
-# --------------------------------------------------------------------------
-# Phase 3 -- README classification + LLM semantic fields
-# --------------------------------------------------------------------------
-
-
-def fetch_readme(repo_name: str, token: str) -> str:
-    status, data = http_json(
-        f"{API_BASE}/repos/{OWNER}/{repo_name}/readme", token
-    )
-    if status != 200 or not isinstance(data, dict):
-        fail(f"could not fetch README for {repo_name} (HTTP {status})")
-    try:
-        return base64.b64decode(data["content"]).decode("utf-8", errors="replace")
-    except (KeyError, ValueError) as error:
-        fail(f"malformed README payload for {repo_name}: {error}")
-
-
-def extract_sections(readme: str) -> dict[str, str]:
-    """Pull out the three semantic blocks the catalog rules rely on:
-    header_block (H1 -> first --- or ## heading), why_text ("Why I Built This")
-    and decision_text ("What It Helps You Track"). Falls back to the README
-    opening when a section is missing."""
-    lines = readme.splitlines()
-
-    def find_heading(pattern: str) -> int:
-        compiled = re.compile(pattern, re.IGNORECASE)
-        for index, line in enumerate(lines):
-            if line.startswith("#") and compiled.search(line):
-                return index
-        return -1
-
-    header_end = len(lines)
-    for index, line in enumerate(lines):
-        if index == 0:
-            continue
-        if line.strip() == "---" or (line.startswith("#") and not line.startswith("#!") ):
-            header_end = index
-            break
-    header_block = "\n".join(lines[:header_end]).strip()
-
-    def section_between(start_pattern: str) -> str:
-        start = find_heading(start_pattern)
-        if start < 0:
-            return ""
-        end = len(lines)
-        for index in range(start + 1, len(lines)):
-            if lines[index].startswith("#"):
-                end = index
-                break
-        return "\n".join(lines[start + 1 : end]).strip()
-
-    why_text = section_between(r"why (i|we) built")
-    decision_text = section_between(r"what it helps you (track|decide|manage)")
-
-    return {
-        "header_block": header_block[:2000],
-        "why_text": why_text[:2000],
-        "decision_text": decision_text[:2000],
-    }
-
-
-def count_domain_hits(readme_lower: str) -> dict[str, int]:
-    hits: dict[str, int] = {}
-    for domain, keywords in DOMAIN_KEYWORDS.items():
-        hits[domain] = sum(readme_lower.count(keyword) for keyword in keywords)
-    return hits
-
-
-def detect_data_architecture(readme_lower: str) -> bool:
-    return any(feature in readme_lower for feature in DATA_ARCH_FEATURES)
-
-
-LLM_SYSTEM_PROMPT = """You maintain a business-decision-tool catalog. For each repository you are given, you write exactly three things, following these field rules strictly:
-
-1. "helps_you_decide": one top-level business question a manager is actually asking when they open this tool. English, ends with "?". Synthesized from the README's motivation and tracking sections -- never copied verbatim, never a list, never a sub-question.
-
-2. "primary_capability": one sentence starting with an imperative verb (Forecast, Measure, Compare, Separate, Evaluate, Calculate, Connect, Integrate, Apply, Identify, ...). English. Generalizes the tool's core function from its header/tagline block -- not a question, not a verbatim tagline copy.
-
-3. "primary_domain": exactly one of profitability, inventory, marketing, operations, compliance, engineering -- the business area this tool primarily serves. Use "data-architecture" never; it is not a primary domain.
-
-Respond with a single JSON object with exactly those three keys and string values."""
-
-
-def llm_classify(
-    repo_name: str,
-    sections: dict[str, str],
-    readme_opening: str,
-    api_key: str,
-) -> dict[str, str]:
-    """Ask the configured OpenAI-compatible endpoint for the two semantic
-    fields plus a domain vote."""
-    user_content = (
-        f"Repository: {repo_name}\n\n"
-        f"README header block:\n{sections['header_block'] or readme_opening}\n\n"
-        f"Why I built this (if present):\n{sections['why_text'] or '(absent)'}\n\n"
-        f"What it helps you track (if present):\n{sections['decision_text'] or '(absent)'}\n\n"
-        "README opening (fallback context):\n"
-        f"{readme_opening}\n\n"
-        'Return JSON: {"helps_you_decide": "...", "primary_capability": "...", "primary_domain": "..."}'
-    )
-    status, data = http_json(
-        LLM_CHAT_URL,
-        api_key,
-        method="POST",
-        github_api=False,
-        payload={
-            "model": LLM_MODEL,
-            "messages": [
-                {"role": "system", "content": LLM_SYSTEM_PROMPT},
-                {"role": "user", "content": user_content},
-            ],
-            "response_format": {"type": "json_object"},
-            "temperature": 0.2,
-            "max_tokens": 400,
-        },
-    )
-    if status != 200 or not isinstance(data, dict):
-        raise RuntimeError(
-            f"LLM endpoint returned HTTP {status} for {repo_name}: {json.dumps(data)[:300]}"
-        )
-    content = data["choices"][0]["message"]["content"]
-    parsed = json.loads(content)
-    result = {
-        "helps_you_decide": str(parsed["helps_you_decide"]).strip(),
-        "primary_capability": str(parsed["primary_capability"]).strip(),
-        "primary_domain": str(parsed["primary_domain"]).strip().lower(),
-    }
-    if result["primary_domain"] not in VALID_DOMAINS:
-        raise RuntimeError(
-            f"LLM returned invalid primary_domain {result['primary_domain']!r} for {repo_name}"
-        )
-    for field in ("helps_you_decide", "primary_capability"):
-        if not result[field]:
-            raise RuntimeError(f"LLM returned empty {field} for {repo_name}")
-    return result
-
-
-def build_new_row(
-    repo_name: str,
-    token: str,
-    *,
-    use_llm: bool,
-) -> dict[str, str]:
-    """Full Phase 3 for one new repo: README -> domain -> semantic fields."""
-    readme = fetch_readme(repo_name, token)
-    readme_lower = readme.lower()
-    sections = extract_sections(readme)
-    readme_opening = readme.strip()[:1500]
-
-    hits = count_domain_hits(readme_lower)
-    ranked = sorted(hits.items(), key=lambda item: item[1], reverse=True)
-    top_domain, top_hits = ranked[0]
-
-    # Domain decision. Keyword counting is the heuristic; the LLM vote is the
-    # automated equivalent of the manual workflow's "judge from the README as
-    # a whole" tie-break. When both agree, the keyword count corroborates the
-    # choice; when they disagree, the LLM wins -- word-frequency counts are
-    # systematically biased (e.g. "pricing"/"currency" dominate construction
-    # estimating READMEs that are clearly engineering tools).
-    if use_llm:
-        # Lazy key lookup: days without new repos never touch the LLM at all,
-        # so the workflow runs fine before LLM_API_KEY has been configured.
-        llm_result = llm_classify(repo_name, sections, readme_opening, llm_api_key())
-        if llm_result["primary_domain"] == top_domain and top_hits > 0:
-            primary_domain = top_domain
-            domain_source = f"keywords+llm({top_hits} hits)"
-        else:
-            primary_domain = llm_result["primary_domain"]
-            domain_source = f"llm-judgment(keywords top: {top_domain} {top_hits} hits)"
-    else:
-        llm_result = {
-            "helps_you_decide": "TBD (LLM disabled)",
-            "primary_capability": "TBD (LLM disabled).",
-            "primary_domain": "",
-        }
-        if top_hits == 0:
-            fail(f"cannot classify {repo_name}: no keyword hits and LLM disabled")
-        primary_domain = top_domain
-        domain_source = f"keywords({top_hits} hits)"
-
-    primary_hits = hits.get(primary_domain, 0)
-
-    # navigation_domains: primary first, then any other business domain whose
-    # keyword hits reach at least half of the primary's (minimum 2), then
-    # data-architecture when data-unification intent is detected.
-    navigation = [primary_domain]
-    for domain, count in ranked:
-        if domain == primary_domain or count < 2:
-            continue
-        if count >= max(2, (primary_hits + 1) // 2):
-            navigation.append(domain)
-    if detect_data_architecture(readme_lower) and "data-architecture" not in navigation:
-        navigation.append("data-architecture")
-
-    log(
-        f"  classified {repo_name}: {primary_domain} [{domain_source}], "
-        f"nav={'/'.join(navigation)}"
-    )
-    return {
-        "repo_name": repo_name,
-        "primary_domain": primary_domain,
-        "navigation_domains": ";".join(navigation),
-        "Helps You Decide": llm_result["helps_you_decide"],
-        "Primary Capability": llm_result["primary_capability"],
-        "repository_url": f"https://github.com/{OWNER}/{repo_name}",
-    }
-
-
-# --------------------------------------------------------------------------
-# Phase 4 -- CSV load / write
-# --------------------------------------------------------------------------
-
-
-def load_csv() -> list[dict[str, str]]:
-    if not CSV_PATH.exists():
-        fail(f"{CSV_PATH} not found")
-    with CSV_PATH.open(newline="", encoding="utf-8-sig") as handle:
+    indexed: Dict[str, str] = {}
+    with catalog_csv.open("r", encoding="utf-8-sig", newline="") as handle:
         reader = csv.DictReader(handle)
-        fieldnames = reader.fieldnames or []
-        missing = [column for column in CSV_COLUMNS if column not in fieldnames]
-        if missing:
-            fail(f"{CSV_PATH.name} is missing column(s): {missing}")
-        return [dict(row) for row in reader]
+        fieldnames = set(reader.fieldnames or [])
+        if "repository_url" not in fieldnames or "repo_name" not in fieldnames:
+            raise ValueError(
+                f"{catalog_csv} must contain 'repo_name' and 'repository_url' columns."
+            )
+
+        for row in reader:
+            url = (row.get("repository_url") or "").strip()
+            title = (row.get("repo_name") or "").strip()
+            slug = extract_github_slug(url)
+            if slug:
+                indexed[slug] = title or slug
+
+    return indexed
 
 
-def write_csv(rows: list[dict[str, str]], *, dry_run: bool) -> None:
-    content_lines = [",".join(CSV_COLUMNS)]
+def suggest_category_hint(repo: RepoInfo) -> str:
+    """Compute a lightweight 9-category keyword hint for human reviewers only."""
+    haystack = " ".join(
+        [
+            repo.name.replace("-", " ").replace("_", " "),
+            repo.description,
+            " ".join(repo.topics),
+        ]
+    ).lower()
+
+    best_slug = "needs-manual-review"
+    best_score = 0
+    tie = False
+
+    for slug, keywords in CATEGORY_HINTS.items():
+        score = sum(1 for kw in keywords if kw in haystack)
+        if score > best_score:
+            best_slug = slug
+            best_score = score
+            tie = False
+        elif score == best_score and score > 0:
+            tie = True
+
+    if best_score == 0 or tie:
+        return "needs-manual-review"
+    return best_slug
+
+
+def probe_missing_repo(slug: str, token: str) -> Tuple[str, str]:
+    """Check whether an indexed GitHub repo was renamed, archived, or deleted.
+
+    Returns (alert_type, detail_message). Never modifies catalog/tool-catalog.csv.
+    """
+    status, data = http_json(f"{API_BASE}/repos/{OWNER}/{slug}", token)
+    if status == 404:
+        return ("missing_or_private", f"Repository '{slug}' returned HTTP 404 (deleted or private).")
+    if status == 200 and isinstance(data, dict):
+        current_name = str(data.get("name") or "").strip()
+        if current_name and current_name.lower() != slug.lower():
+            return (
+                "renamed",
+                f"Repository '{slug}' redirected to '{current_name}' "
+                f"(update repository_url in catalog/tool-catalog.csv).",
+            )
+        if data.get("archived"):
+            return ("archived", f"Repository '{slug}' is archived on GitHub.")
+        return ("ok", "")
+    return ("api_warning", f"Unexpected HTTP {status} while checking '{slug}'.")
+
+
+# --------------------------------------------------------------------------
+# Candidate queue I/O
+# --------------------------------------------------------------------------
+
+
+def load_queue(queue_csv: Path) -> List[Dict[str, str]]:
+    """Load existing candidate-queue.csv if present, normalizing expected columns."""
+    if not queue_csv.exists():
+        return []
+
+    rows: List[Dict[str, str]] = []
+    with queue_csv.open("r", encoding="utf-8-sig", newline="") as handle:
+        reader = csv.DictReader(handle)
+        for raw_row in reader:
+            cleaned = {col: (raw_row.get(col) or "").strip() for col in QUEUE_COLUMNS}
+            if cleaned["github_repo"]:
+                rows.append(cleaned)
+    return rows
+
+
+def serialize_queue(rows: Sequence[Dict[str, str]]) -> str:
+    """Serialize candidate queue deterministically as UTF-8 LF CSV."""
+    output_lines: List[str] = [",".join(QUEUE_COLUMNS)]
     for row in rows:
-        values = []
-        for column in CSV_COLUMNS:
-            value = (row.get(column) or "").replace("\r", " ").replace("\n", " ").strip()
-            if any(character in value for character in (",", '"')):
-                value = '"' + value.replace('"', '""') + '"'
-            values.append(value)
-        content_lines.append(",".join(values))
-    content = "\n".join(content_lines) + "\n"
+        cells: List[str] = []
+        for col in QUEUE_COLUMNS:
+            val = " ".join((row.get(col) or "").replace("\r", " ").replace("\n", " ").split())
+            if any(ch in val for ch in (",", '"')):
+                val = '"' + val.replace('"', '""') + '"'
+            cells.append(val)
+        output_lines.append(",".join(cells))
+    return "\n".join(output_lines) + "\n"
 
-    if dry_run:
-        log("(dry-run) would write catalog/tool-catalog.csv and a history snapshot")
+
+def write_step_summary(
+    new_candidates: Sequence[Dict[str, str]],
+    promoted_to_indexed: Sequence[str],
+    pending_total: int,
+    health_alerts: Sequence[Tuple[str, str, str]],
+) -> None:
+    """Append a clear human-review summary to GITHUB_STEP_SUMMARY when running in Actions."""
+    summary_path = os.environ.get("GITHUB_STEP_SUMMARY", "").strip()
+    if not summary_path:
         return
 
-    HISTORY_DIR.mkdir(parents=True, exist_ok=True)
-    snapshot = HISTORY_DIR / f"tool-catalog-{date.today().isoformat()}.csv"
-    CSV_PATH.write_text(content, encoding="utf-8", newline="")
-    snapshot.write_text(content, encoding="utf-8", newline="")
-    log(f"wrote {CSV_PATH.relative_to(ROOT)} and snapshot {snapshot.relative_to(ROOT)}")
+    lines = [
+        "### Catalog Candidate Discovery & Link Check",
+        "",
+        "- **Official `catalog/tool-catalog.csv`**: untouched (human-reviewed source of truth).",
+        f"- **New candidates added to `catalog/candidate-queue.csv`**: `{len(new_candidates)}`",
+        f"- **Previously queued candidates now indexed**: `{len(promoted_to_indexed)}`",
+        f"- **Total candidates currently awaiting review**: `{pending_total}`",
+        "",
+    ]
+
+    if new_candidates:
+        lines.extend(
+            [
+                "#### Newly Discovered Candidates (Review Required)",
+                "",
+                "| Repository | Suggested Category (Hint Only) | Description |",
+                "| :--- | :--- | :--- |",
+            ]
+        )
+        for item in new_candidates:
+            desc = item["repo_description"].replace("|", r"\|") or "*(no description)*"
+            lines.append(
+                f"| [{item['github_repo']}]({item['repository_url']}) "
+                f"| `{item['suggested_primary_category']}` | {desc} |"
+            )
+        lines.extend(
+            [
+                "",
+                "**Next step:** To publish a candidate, manually add a reviewed 6-column row to "
+                "`catalog/tool-catalog.csv` (or change its status to `ignored` in "
+                "`catalog/candidate-queue.csv` if it is not a catalog product).",
+                "",
+            ]
+        )
+
+    if health_alerts:
+        lines.extend(
+            [
+                "#### Existing Catalog Link Alerts (Manual Verification Needed)",
+                "",
+            ]
+        )
+        for tool_title, alert_type, detail in health_alerts:
+            lines.append(f"- **[{alert_type}]** `{tool_title}` — {detail}")
+        lines.append("")
+
+    with open(summary_path, "a", encoding="utf-8") as handle:
+        handle.write("\n".join(lines))
 
 
 # --------------------------------------------------------------------------
@@ -536,118 +415,156 @@ def write_csv(rows: list[dict[str, str]], *, dry_run: bool) -> None:
 # --------------------------------------------------------------------------
 
 
-def main() -> int:
-    parser = argparse.ArgumentParser(description=__doc__)
+def run_discovery(
+    catalog_csv: Path,
+    queue_csv: Path,
+    *,
+    dry_run: bool,
+    skip_health_check: bool,
+) -> int:
+    """Run candidate discovery and optional link health checks without touching tool-catalog.csv."""
+    token = github_token()
+    today_iso = date.today().isoformat()
+
+    indexed_repos = load_indexed_repos(catalog_csv)
+    public_repos = list_public_repos(token)
+    public_by_slug = {repo.slug_lower: repo for repo in public_repos}
+
+    log(
+        f"Scanned {len(public_repos)} public non-fork repos under {OWNER}; "
+        f"{len(indexed_repos)} GitHub repos currently indexed in {catalog_csv.name}."
+    )
+
+    queue_rows = load_queue(queue_csv)
+    queue_by_slug: Dict[str, Dict[str, str]] = {
+        row["github_repo"].strip().lower(): row for row in queue_rows
+    }
+
+    # 1. Update status for queued entries that a human has already added to tool-catalog.csv.
+    promoted_to_indexed: List[str] = []
+    for row in queue_rows:
+        slug = row["github_repo"].strip().lower()
+        if slug in indexed_repos and row["status"].lower() != "indexed":
+            row["status"] = "indexed"
+            if not row["review_notes"]:
+                row["review_notes"] = f"Confirmed in tool-catalog.csv on {today_iso}"
+            promoted_to_indexed.append(row["github_repo"])
+
+    # 2. Discover new repositories that are neither indexed, excluded, nor already queued.
+    new_candidates: List[Dict[str, str]] = []
+    for repo in public_repos:
+        if repo.slug_lower in EXCLUDED_REPOS:
+            continue
+        if repo.slug_lower in indexed_repos:
+            continue
+        if repo.slug_lower in queue_by_slug:
+            continue
+
+        candidate = {
+            "status": "pending_review",
+            "github_repo": repo.name,
+            "repository_url": repo.html_url,
+            "discovered_date": today_iso,
+            "suggested_primary_category": suggest_category_hint(repo),
+            "repo_description": repo.description,
+            "review_notes": "Review category, decision_question, and primary_capability before adding to tool-catalog.csv.",
+        }
+        queue_rows.append(candidate)
+        queue_by_slug[repo.slug_lower] = candidate
+        new_candidates.append(candidate)
+        log(
+            f"  [CANDIDATE] {repo.name} "
+            f"(hint: {candidate['suggested_primary_category']})"
+        )
+
+    # 3. Optional link health check on indexed GitHub repos (report-only).
+    health_alerts: List[Tuple[str, str, str]] = []
+    if not skip_health_check:
+        for slug, tool_title in sorted(indexed_repos.items()):
+            if slug in public_by_slug:
+                continue
+            alert_type, detail = probe_missing_repo(slug, token)
+            if alert_type != "ok":
+                health_alerts.append((tool_title, alert_type, detail))
+                log(f"  [ALERT:{alert_type}] {tool_title}: {detail}")
+
+    # 4. Write candidate-queue.csv only if content actually changed.
+    new_content = serialize_queue(queue_rows)
+    old_content = queue_csv.read_text(encoding="utf-8") if queue_csv.exists() else ""
+
+    if new_content != old_content:
+        if dry_run:
+            log(f"(dry-run) Would update {queue_csv} ({len(new_candidates)} new candidate(s)).")
+        else:
+            queue_csv.parent.mkdir(parents=True, exist_ok=True)
+            queue_csv.write_text(new_content, encoding="utf-8", newline="")
+            log(f"Updated {queue_csv} (+{len(new_candidates)} new, {len(promoted_to_indexed)} marked indexed).")
+    else:
+        log("No changes to candidate-queue.csv.")
+
+    pending_total = sum(
+        1 for row in queue_rows if row["status"].strip().lower() == "pending_review"
+    )
+    log(
+        f"Summary: {len(new_candidates)} new candidate(s), "
+        f"{pending_total} total pending review, {len(health_alerts)} link alert(s)."
+    )
+
+    if not dry_run:
+        write_step_summary(
+            new_candidates=new_candidates,
+            promoted_to_indexed=promoted_to_indexed,
+            pending_total=pending_total,
+            health_alerts=health_alerts,
+        )
+
+    return 0
+
+
+def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
+    parser = argparse.ArgumentParser(
+        description=(
+            "Discover unindexed public repositories into catalog/candidate-queue.csv "
+            "for human review without modifying catalog/tool-catalog.csv."
+        )
+    )
+    parser.add_argument(
+        "--catalog-csv",
+        type=Path,
+        default=CATALOG_CSV_PATH,
+        help="Path to the official human-reviewed tool-catalog.csv (read-only).",
+    )
+    parser.add_argument(
+        "--queue-csv",
+        type=Path,
+        default=QUEUE_CSV_PATH,
+        help="Path to the staging candidate-queue.csv file.",
+    )
     parser.add_argument(
         "--dry-run",
         action="store_true",
-        help="report the detected changes without writing any file",
+        help="Print discovered candidates and link alerts without writing files.",
     )
     parser.add_argument(
-        "--no-llm",
+        "--skip-health-check",
         action="store_true",
-        help="skip GitHub Models calls (mechanical testing only; new rows get TBD text)",
+        help="Skip probing indexed repos that are absent from the public listing.",
     )
-    args = parser.parse_args()
+    return parser.parse_args(argv)
 
-    token = github_token()
 
-    # ---- Phase 1
-    all_repos = list_repos(token)
-    catalog_repos = [name for name in all_repos if name not in EXCLUDED_REPOS]
-    log(f"Phase 1: {len(all_repos)} public non-fork repos, "
-        f"{len(catalog_repos)} after exclusions ({sorted(EXCLUDED_REPOS & set(all_repos))})")
-
-    # ---- Phase 2
-    rows = load_csv()
-    csv_names = [row["repo_name"].strip() for row in rows]
-    known = set(csv_names)
-    listed = set(catalog_repos)
-
-    new_repos = sorted(listed - known)
-    missing = [name for name in csv_names if name not in listed]
-    log(f"Phase 2: CSV has {len(rows)} rows; {len(new_repos)} new repo(s); "
-        f"{len(missing)} missing repo(s) to probe for rename/deletion")
-
-    renamed: dict[str, str] = {}
-    deleted: list[str] = []
-    for old_name in missing:
-        probe = probe_missing_repo(old_name, token)
-        if probe is None:
-            deleted.append(old_name)
-            log(f"  DELETED: {old_name}")
-        elif probe == old_name:
-            log(f"  UNCHANGED: {old_name} (stale listing, kept as-is)")
-        else:
-            renamed[old_name] = probe
-            log(f"  RENAMED: {old_name} -> {probe}")
-
-    # A rename whose new name also appears in new_repos must not be
-    # double-processed: treat it as a rename, not a brand-new repo.
-    new_repos = [name for name in new_repos if name not in renamed.values()]
-    log(f"Phase 3: {len(new_repos)} repo(s) need full classification "
-        f"({len(renamed)} handled as rename(s))")
-
-    # ---- Phase 3 (new repos only; renames keep their curated fields)
-    new_rows: list[dict[str, str]] = []
-    for repo_name in new_repos:
-        row = build_new_row(repo_name, token, use_llm=not args.no_llm)
-        new_rows.append(row)
-
-    # ---- Phase 4: assemble the updated row list, preserving existing order
-    updated_rows: list[dict[str, str]] = []
-    for row in rows:
-        name = row["repo_name"].strip()
-        if name in deleted:
-            continue
-        if name in renamed:
-            row = dict(row)
-            row["repo_name"] = renamed[name]
-            row["repository_url"] = f"https://github.com/{OWNER}/{renamed[name]}"
-        updated_rows.append(row)
-    updated_rows.extend(new_rows)
-
-    # Sanity check mirroring the manual workflow rule:
-    # catalog rows must equal catalog-worthy repos.
-    expected = len(listed)
-    actual = len(updated_rows)
-    if actual != expected:
-        fail(
-            f"row-count sanity check failed: {actual} rows in CSV vs "
-            f"{expected} catalog-worthy repos; aborting without writing"
+def main(argv: Sequence[str] | None = None) -> int:
+    args = parse_args(argv)
+    try:
+        return run_discovery(
+            catalog_csv=args.catalog_csv,
+            queue_csv=args.queue_csv,
+            dry_run=args.dry_run,
+            skip_health_check=args.skip_health_check,
         )
-
-    changed = bool(new_rows or renamed or deleted)
-    if not changed:
-        log("No changes detected; catalog is already up to date.")
-        summary_path = os.environ.get("GITHUB_STEP_SUMMARY")
-        if summary_path and not args.dry_run:
-            with open(summary_path, "a", encoding="utf-8") as handle:
-                handle.write("### Tool catalog daily update\n\nNo changes.\n")
-        return 0
-
-    log(
-        f"Phase 4: +{len(new_rows)} added, {len(renamed)} renamed, "
-        f"{len(deleted)} deleted -> {actual} total rows"
-    )
-    for row in new_rows:
-        log(f"  + {row['repo_name']} ({row['primary_domain']})")
-
-    summary_path = os.environ.get("GITHUB_STEP_SUMMARY")
-    if summary_path and not args.dry_run:
-        with open(summary_path, "a", encoding="utf-8") as handle:
-            handle.write("### Tool catalog daily update\n\n")
-            for row in new_rows:
-                handle.write(
-                    f"- **Added** `{row['repo_name']}` ({row['primary_domain']})\n"
-                )
-            for old, new in renamed.items():
-                handle.write(f"- **Renamed** `{old}` -> `{new}`\n")
-            for name in deleted:
-                handle.write(f"- **Deleted** `{name}`\n")
-
-    write_csv(updated_rows, dry_run=args.dry_run)
-    return 0
+    except (FileNotFoundError, ValueError, RuntimeError) as exc:
+        print(f"[ERROR] Candidate discovery failed: {exc}", file=sys.stderr)
+        return 1
 
 
 if __name__ == "__main__":

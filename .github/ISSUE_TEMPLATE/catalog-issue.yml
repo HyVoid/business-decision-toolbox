@@ -1,0 +1,40 @@
+name: Catalog issue
+description: Report a broken link, incorrect category, missing entry, duplicate listing, or navigation problem.
+title: "[Catalog] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This form is for the central directory only. Report calculation or workbook defects in the relevant product repository.
+  - type: dropdown
+    id: problem_area
+    attributes:
+      label: Problem area
+      options:
+        - Broken link
+        - Incorrect category
+        - Missing repository entry
+        - Duplicate listing
+        - Incorrect navigation
+        - Other directory issue
+    validations:
+      required: true
+  - type: input
+    id: affected_url
+    attributes:
+      label: Affected page or repository URL
+    validations:
+      required: true
+  - type: textarea
+    id: expected_actual
+    attributes:
+      label: Expected and actual result
+    validations:
+      required: true
+  - type: textarea
+    id: safe_example
+    attributes:
+      label: Safe reproduction details
+      description: Use public links or synthetic examples only. Do not include confidential business data.
+    validations:
+      required: true
