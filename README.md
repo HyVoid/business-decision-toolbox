@@ -110,4 +110,5 @@ We improve our tools continuously based on real-world working scenarios. Use the
 
 **Theseus Workshop**  
 *Practical Tools. Clear Decisions. Less Repetitive Work.*  
+*You don't need louder tools or endless complexity to feel in control. Step by step, clear methods turn confusion into steady ground—leaving you free to grow, create, and enjoy the work you've built.*
 [About Us](https://github.com/HyVoid/HyVoid) · [Our Store](https://theseusworkshop.com/) · [Journal](https://blog.theseusworkshop.com/)
