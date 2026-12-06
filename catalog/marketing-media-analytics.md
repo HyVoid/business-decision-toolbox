@@ -7,11 +7,8 @@ Practical decision-support tools for marketing attribution, paid-versus-organic 
 <!-- CATALOG:START -->
 | Decision Tool | Business Question | Primary Capability | Repository |
 | :--- | :--- | :--- | :--- |
-| **CRM to Shopify Marketing Attribution Tracker** | Which ad channels generate real invoiced revenue when leads convert offline or across longer sales cycles? | Connects ad platform exports, CRM pipeline records, and Shopify invoice data to measure realized multi-channel ROAS. | [View Repository](https://github.com/HyVoid/crm-shopify-marketing-attribution-excel) |
-| **Marketing Budget Allocation & ROAS Decay Model** | Where should our next marketing dollar go once diminishing returns, platform risk, and team capacity are considered? | Simulates channel budget shifts using ROAS decay curves, risk constraints, and operational capacity limits. | [View Repository](https://github.com/HyVoid/Marketing-Budget-Allocation-Simulator) |
 | **TikTok Agency Performance & Reporting Analyzer** | How much of our TikTok performance is organic versus paid—and which campaigns should scale, test, or stop? | Separates paid and organic metrics, applies country/industry benchmarks, and generates structured monthly action recommendations. | [View Repository](https://github.com/HyVoid/tiktok-marketing-roi-calculator) |
 | **iGaming Affiliate & Media Buying Analyzer** | Which affiliates and media sources deliver sustainable depositor value rather than low-intent registrations? | Evaluates affiliate quality using cohort maturity, FTD thresholds, downstream value checks, and tracking diagnostics. | [View Repository](https://github.com/HyVoid/igaming-affiliate-ftd-analyzer-excel) |
-| **Amazon Business Review Engine (WBR & SQP)** | What drove this week's changes in Amazon sales, ad spend, and net profit? | Unifies Seller Central, Search Query Performance (SQP), and Sellerboard exports into a structured weekly business review workflow. | [View Repository](https://github.com/HyVoid/amazon-wbr-sqp-analytics-template) |
 <!-- CATALOG:END -->
 
 ## Related Tool Bundles
