@@ -440,15 +440,47 @@ def run_discovery(
         row["github_repo"].strip().lower(): row for row in queue_rows
     }
 
-    # 1. Update status for queued entries that a human has already added to tool-catalog.csv.
+    # 1. Reconcile queue state with the public catalog and GitHub visibility.
     promoted_to_indexed: List[str] = []
+    visibility_removed: List[str] = []
+    visibility_reopened: List[str] = []
     for row in queue_rows:
         slug = row["github_repo"].strip().lower()
-        if slug in indexed_repos and row["status"].lower() != "indexed":
-            row["status"] = "indexed"
-            if not row["review_notes"]:
-                row["review_notes"] = f"Confirmed in tool-catalog.csv on {today_iso}"
-            promoted_to_indexed.append(row["github_repo"])
+        status = row["status"].strip().lower()
+
+        if slug in indexed_repos:
+            if status != "indexed":
+                row["status"] = "indexed"
+                row["review_notes"] = (
+                    f"Confirmed in the public tool-catalog.csv on {today_iso}"
+                )
+                promoted_to_indexed.append(row["github_repo"])
+        elif status == "indexed" and slug not in public_by_slug:
+            row["status"] = "not_public"
+            row["review_notes"] = (
+                f"Removed from the public catalog on {today_iso} because the "
+                "repository is no longer publicly listed. It will return to "
+                "pending_review if it becomes public again."
+            )
+            visibility_removed.append(row["github_repo"])
+        elif status == "not_public" and slug in public_by_slug:
+            row["status"] = "pending_review"
+            row["review_notes"] = (
+                f"Repository became public again on {today_iso}; returned to "
+                "human review before catalog re-entry."
+            )
+            visibility_reopened.append(row["github_repo"])
+
+    if visibility_removed:
+        log(
+            f"  [VISIBILITY] Marked {len(visibility_removed)} formerly indexed "
+            "repository/repositories as not_public."
+        )
+    if visibility_reopened:
+        log(
+            f"  [VISIBILITY] Reopened {len(visibility_reopened)} public-again "
+            "repository/repositories for human review."
+        )
 
     # 2. Discover new repositories that are neither indexed, excluded, nor already queued.
     new_candidates: List[Dict[str, str]] = []
