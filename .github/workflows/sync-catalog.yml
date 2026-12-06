@@ -5,6 +5,8 @@ on:
     branches: [main]
     paths:
       - "catalog/tool-catalog.csv"
+      - "scripts/sync_catalog.py"
+      - ".github/workflows/sync-catalog.yml"
   workflow_dispatch:
 
 permissions:
@@ -28,18 +30,20 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Validate CSV, archive rollback snapshot, and sync 9 category pages
+      - name: Validate public repositories, archive rollback snapshot, and sync 9 category pages
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: python scripts/sync_catalog.py --snapshot
 
       - name: Commit and push updated category pages or snapshot if changed
         run: |
-          if git diff --quiet -- catalog/*.md catalog/history/ && [ -z "$(git ls-files --others --exclude-standard catalog/*.md catalog/history/)" ]; then
+          if git diff --quiet -- catalog/tool-catalog.csv catalog/*.md catalog/history/ && [ -z "$(git ls-files --others --exclude-standard catalog/tool-catalog.csv catalog/*.md catalog/history/)" ]; then
             echo "All 9 category pages and history snapshots are already in sync."
             exit 0
           fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add catalog/*.md catalog/history/
+          git add catalog/tool-catalog.csv catalog/*.md catalog/history/
           git commit -m "chore(catalog): sync 9 category pages and snapshot from tool-catalog.csv"
           git pull --rebase origin "${GITHUB_REF_NAME}"
           git push origin "HEAD:${GITHUB_REF_NAME}"
