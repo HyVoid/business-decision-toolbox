@@ -4,6 +4,9 @@ on:
   schedule:
     - cron: "0 2 * * 1"
   workflow_dispatch:
+  workflow_run:
+    workflows: ["Sync Tool Catalog"]
+    types: [completed]
 
 permissions:
   contents: write
@@ -14,6 +17,7 @@ concurrency:
 
 jobs:
   discover-candidates:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
