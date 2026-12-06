@@ -8,6 +8,7 @@ Practical decision-support tools for marketing attribution, paid-versus-organic 
 | Decision Tool | Business Question | Primary Capability | Repository |
 | :--- | :--- | :--- | :--- |
 | **TikTok Agency Performance & Reporting Analyzer** | How much of our TikTok performance is organic versus paid—and which campaigns should scale, test, or stop? | Separates paid and organic metrics, applies country/industry benchmarks, and generates structured monthly action recommendations. | [View Repository](https://github.com/HyVoid/tiktok-marketing-roi-calculator) |
+| **Marketing Budget Allocation & ROAS Decay Model** | Where should our next marketing dollar go once diminishing returns, platform risk, and team capacity are considered? | Simulates channel budget shifts using ROAS decay curves, risk constraints, and operational capacity limits. | [View Repository](https://github.com/HyVoid/Marketing-Budget-Allocation) |
 | **iGaming Affiliate & Media Buying Analyzer** | Which affiliates and media sources deliver sustainable depositor value rather than low-intent registrations? | Evaluates affiliate quality using cohort maturity, FTD thresholds, downstream value checks, and tracking diagnostics. | [View Repository](https://github.com/HyVoid/igaming-affiliate-ftd-analyzer-excel) |
 <!-- CATALOG:END -->
 
