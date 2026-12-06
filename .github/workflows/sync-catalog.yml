@@ -6,6 +6,7 @@ on:
     paths:
       - "catalog/tool-catalog.csv"
       - "scripts/sync_catalog.py"
+      - "tests/**"
       - ".github/workflows/sync-catalog.yml"
   workflow_dispatch:
 
@@ -29,6 +30,9 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+
+      - name: Run catalog synchronization regression tests
+        run: python -m unittest discover -s tests -v
 
       - name: Validate public repositories, archive rollback snapshot, and sync 9 category pages
         env:
