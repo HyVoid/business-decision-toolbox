@@ -50,3 +50,17 @@ The workflow reported seven `missing_or_private` alerts. Follow-up repository me
 ## Final state
 
 The two-candidate review queue is cleared. The next catalog maintenance item is the visibility decision for the seven existing catalog repositories listed above.
+
+
+## Follow-up — public-only catalog policy (2026-12-06)
+
+The initial handling decision above was superseded after the directory visibility rule was implemented.
+
+- The seven repositories confirmed as non-public were removed automatically from the active `catalog/tool-catalog.csv` and all nine generated category pages.
+- The active catalog now contains **67 entries**, down from 74. The seven removed repository URLs no longer appear in the active catalog or category pages.
+- Six removed repositories that already had candidate-queue records are now marked `not_public`. The remaining removed repository had no queue record; if it becomes public again, candidate discovery will add it as `pending_review`.
+- Repositories that become public again are routed to `pending_review` and must pass human review before being re-added.
+- The current rollback snapshot, `catalog/history/tool-catalog-2026-12-06.csv`, contains the 67-entry public-only catalog.
+- Earlier dated snapshots remain unchanged as historical audit records. They are not used to generate the active directory.
+
+The rule is enforced by `scripts/sync_catalog.py`, coordinated by `.github/workflows/sync-catalog.yml`, with queue reconciliation triggered after successful catalog synchronization by `.github/workflows/candidate-discovery.yml`.
