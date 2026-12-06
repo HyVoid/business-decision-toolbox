@@ -486,36 +486,6 @@ def serialize_catalog(entries: Sequence[CatalogEntry]) -> str:
     return buffer.getvalue()
 
 
-def filter_private_repositories(
-    entries: Sequence[CatalogEntry],
-) -> tuple[List[CatalogEntry], List[str]]:
-    """Remove non-public HyVoid GitHub repositories from the public source catalog.
-
-    Non-GitHub links and repositories owned by other accounts are left unchanged.
-    Private, deleted, or otherwise non-public HyVoid repositories are excluded.
-    When they become public again, candidate discovery can return them for review.
-    """
-    public_keys = list_public_repository_keys()
-    visible: List[CatalogEntry] = []
-    excluded: List[str] = []
-
-    for entry in entries:
-        repo_key = github_repository_key(entry.repository_url)
-        if repo_key is None:
-            visible.append(entry)
-            continue
-
-        owner, _ = repo_key.split("/", 1)
-        if owner != MANAGED_GITHUB_OWNER.lower():
-            visible.append(entry)
-        elif repo_key in public_keys:
-            visible.append(entry)
-        else:
-            excluded.append(repo_key)
-
-    return visible, excluded
-
-
 def write_catalog(csv_path: Path, entries: Sequence[CatalogEntry]) -> None:
     """Replace the official catalog with its public-only entries."""
     csv_path.write_text(serialize_catalog(entries), encoding="utf-8", newline="")
