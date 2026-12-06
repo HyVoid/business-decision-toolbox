@@ -16,12 +16,17 @@ from __future__ import annotations
 
 import argparse
 import csv
+import json
+import os
 import re
 import sys
+import urllib.error
+import urllib.request
 from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
 from typing import Dict, List, Sequence
+from urllib.parse import urlsplit
 
 # Exact 6-column CSV schema required for the 9-category navigation system.
 REQUIRED_COLUMNS: tuple[str, ...] = (
@@ -306,6 +311,135 @@ def load_catalog(csv_path: Path) -> List[CatalogEntry]:
     return entries
 
 
+GITHUB_API_BASE = "https://api.github.com"
+MANAGED_GITHUB_OWNER = "HyVoid"
+
+
+def list_public_repository_keys(owner: str = MANAGED_GITHUB_OWNER) -> set[str]:
+    """Return public repository keys for an owner using GitHub's public repo listing.
+
+    The endpoint exposes public repositories only. API/network failures abort
+    synchronization so a temporary outage cannot hide valid catalog entries.
+    """
+    token = os.environ.get("GITHUB_TOKEN", "").strip()
+    page = 1
+    public_keys: set[str] = set()
+
+    while True:
+        url = (
+            f"{GITHUB_API_BASE}/users/{owner}/repos"
+            f"?per_page=100&page={page}&type=owner"
+        )
+        request = urllib.request.Request(url, method="GET")
+        request.add_header("Accept", "application/vnd.github+json")
+        request.add_header("X-GitHub-Api-Version", "2022-11-28")
+        request.add_header("User-Agent", "Theseus-Workshop-Public-Catalog-Sync")
+        if token:
+            request.add_header("Authorization", f"Bearer {token}")
+
+        try:
+            with urllib.request.urlopen(request, timeout=30) as response:
+                payload = json.loads(response.read().decode("utf-8"))
+        except (urllib.error.URLError, TimeoutError, json.JSONDecodeError) as exc:
+            raise RuntimeError(
+                f"Unable to verify public GitHub repositories for {owner}: {exc}"
+            ) from exc
+
+        if not isinstance(payload, list):
+            raise RuntimeError(
+                f"Unexpected GitHub repository-list response for {owner}; "
+                "catalog synchronization was stopped."
+            )
+
+        for item in payload:
+            if not isinstance(item, dict) or item.get("private") is True:
+                continue
+            name = str(item.get("name") or "").strip()
+            repo_owner = str((item.get("owner") or {}).get("login") or owner).strip()
+            if name and repo_owner:
+                public_keys.add(f"{repo_owner.lower()}/{name.lower()}")
+
+        if len(payload) < 100:
+            break
+        page += 1
+
+    return public_keys
+
+
+def github_repository_key(url: str) -> str | None:
+    """Return owner/repo for a plain GitHub repository URL, or None for other hosts."""
+    parsed = urlsplit(url.strip())
+    if parsed.netloc.lower() not in {"github.com", "www.github.com"}:
+        return None
+
+    parts = [part for part in parsed.path.strip("/").split("/") if part]
+    if len(parts) != 2:
+        raise ValueError(
+            f"Expected a repository URL in https://github.com/owner/repo form: {url}"
+        )
+
+    repo_name = parts[1]
+    if repo_name.lower().endswith(".git"):
+        repo_name = repo_name[:-4]
+    return f"{parts[0].lower()}/{repo_name.lower()}"
+
+
+def serialize_catalog(entries: Sequence[CatalogEntry]) -> str:
+    """Serialize the official 6-column catalog deterministically as UTF-8 CSV."""
+    from io import StringIO
+
+    buffer = StringIO(newline="")
+    writer = csv.writer(buffer, lineterminator="\\n")
+    writer.writerow(REQUIRED_COLUMNS)
+    for entry in entries:
+        writer.writerow(
+            [
+                entry.repo_name,
+                entry.primary_category,
+                "|".join(entry.navigation_categories),
+                entry.decision_question,
+                entry.primary_capability,
+                entry.repository_url,
+            ]
+        )
+    return buffer.getvalue()
+
+
+def filter_private_repositories(
+    entries: Sequence[CatalogEntry],
+) -> tuple[List[CatalogEntry], List[str]]:
+    """Remove non-public HyVoid GitHub repositories from the public source catalog.
+
+    Non-GitHub links and repositories owned by other accounts are left unchanged.
+    Private, deleted, or otherwise non-public HyVoid repositories are excluded.
+    When they become public again, candidate discovery can return them for review.
+    """
+    public_keys = list_public_repository_keys()
+    visible: List[CatalogEntry] = []
+    excluded: List[str] = []
+
+    for entry in entries:
+        repo_key = github_repository_key(entry.repository_url)
+        if repo_key is None:
+            visible.append(entry)
+            continue
+
+        owner, _ = repo_key.split("/", 1)
+        if owner != MANAGED_GITHUB_OWNER.lower():
+            visible.append(entry)
+        elif repo_key in public_keys:
+            visible.append(entry)
+        else:
+            excluded.append(repo_key)
+
+    return visible, excluded
+
+
+def write_catalog(csv_path: Path, entries: Sequence[CatalogEntry]) -> None:
+    """Replace the official catalog with its public-only entries."""
+    csv_path.write_text(serialize_catalog(entries), encoding="utf-8", newline="")
+
+
 def group_entries_by_category(
     entries: Sequence[CatalogEntry],
 ) -> Dict[str, List[CatalogEntry]]:
@@ -430,8 +564,32 @@ def sync_all_categories(
     snapshot: bool = False,
     history_dir: Path | None = None,
 ) -> int:
-    """Validate CSV and sync all 9 category Markdown files."""
-    entries = load_catalog(csv_path)
+    """Enforce public-only repository visibility and sync all 9 category pages."""
+    original_entries = load_catalog(csv_path)
+    entries, excluded_repositories = filter_private_repositories(original_entries)
+
+    if excluded_repositories:
+        print(
+            "[VISIBILITY] Excluding repositories not present in the public "
+            "GitHub repository listing:"
+        )
+        for repo_key in excluded_repositories:
+            print(f"  [HIDDEN] {repo_key}")
+
+        if check_only:
+            print(
+                f"[ERROR] {len(excluded_repositories)} non-public repository "
+                "entry/entries remain in tool-catalog.csv.",
+                file=sys.stderr,
+            )
+            return 1
+
+        write_catalog(csv_path, entries)
+        print(
+            f"[OK] Removed {len(excluded_repositories)} non-public repository "
+            "entry/entries from catalog/tool-catalog.csv."
+        )
+
     grouped = group_entries_by_category(entries)
 
     changed_files: List[Path] = []
@@ -450,12 +608,12 @@ def sync_all_categories(
                 md_path.write_text(updated_content, encoding="utf-8")
 
         print(
-            f"[OK] {slug:<30} | {len(cat_entries):>2} tools"
+            f"[OK] {slug:<30} | {len(cat_entries):>2} public tools"
             f"{' (updated)' if md_path in changed_files else ' (unchanged)'}"
         )
 
     print(
-        f"\nValidated {len(entries)} unique catalog entries across "
+        f"\nValidated {len(entries)} public catalog entries across "
         f"{len(CATEGORY_METADATA)} official categories."
     )
 
@@ -476,7 +634,6 @@ def sync_all_categories(
         return 1
 
     return 0
-
 
 def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     """Parse command-line arguments."""
