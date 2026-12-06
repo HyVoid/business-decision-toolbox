@@ -63,7 +63,7 @@ We send the requested Google Sheets link within **24 hours** (this is a full alt
 
 This repository serves strictly as the **navigation index**. Each individual product repository explains the industry problem, analytical method, workflow, and scope boundaries, while Gumroad handles edition details and file delivery.
 
-**Repository visibility rule:** Only publicly visible GitHub repositories are included in the active catalog and category pages. Private repositories are automatically removed from the public directory. If a repository becomes public again, it returns to the candidate review queue and must pass human review before being listed again. If GitHub visibility cannot be verified because of an API or network failure, catalog synchronization stops without changing the existing directory.
+**Repository visibility rule:** Only publicly visible GitHub repositories are included in the active catalog and category pages. Private repositories are automatically removed from the public directory. If a repository becomes public again, it returns to the candidate review queue and must pass human review before being listed again. **Repository renames are resolved through GitHub's permanent redirect:** the sync process updates the catalog URL to the repository's current canonical name before deciding whether the entry is inaccessible. If GitHub visibility cannot be verified because of an API, permission, rate-limit, or network failure, catalog synchronization stops without changing the existing directory.
 
 ```text
 Business Decision Toolbox (Central Directory)
