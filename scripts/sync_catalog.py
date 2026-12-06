@@ -22,11 +22,11 @@ import re
 import sys
 import urllib.error
 import urllib.request
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date
 from pathlib import Path
 from typing import Dict, List, Sequence
-from urllib.parse import urlsplit
+from urllib.parse import quote, urljoin, urlsplit
 
 # Exact 6-column CSV schema required for the 9-category navigation system.
 REQUIRED_COLUMNS: tuple[str, ...] = (
@@ -315,42 +315,72 @@ GITHUB_API_BASE = "https://api.github.com"
 MANAGED_GITHUB_OWNER = "HyVoid"
 
 
-def list_public_repository_keys(owner: str = MANAGED_GITHUB_OWNER) -> set[str]:
-    """Return public repository keys for an owner using GitHub's public repo listing.
+def github_api_get_json(url: str, token: str = "", redirect_depth: int = 0) -> dict | list | None:
+    """Fetch GitHub API JSON, following repository-rename redirects safely."""
+    if redirect_depth > 3:
+        raise RuntimeError("Too many GitHub API redirects while resolving a repository.")
 
-    The endpoint exposes public repositories only. API/network failures abort
-    synchronization so a temporary outage cannot hide valid catalog entries.
-    """
+    request = urllib.request.Request(url, method="GET")
+    request.add_header("Accept", "application/vnd.github+json")
+    request.add_header("X-GitHub-Api-Version", "2022-11-28")
+    request.add_header("User-Agent", "Theseus-Workshop-Public-Catalog-Sync")
+    if token:
+        request.add_header("Authorization", f"Bearer {token}")
+
+    try:
+        with urllib.request.urlopen(request, timeout=30) as response:
+            payload = json.loads(response.read().decode("utf-8"))
+    except urllib.error.HTTPError as exc:
+        if exc.code == 404:
+            return None
+        if exc.code in {301, 302, 307, 308}:
+            location = exc.headers.get("Location") if exc.headers else None
+            if location:
+                target = urljoin(url, location)
+                parsed_target = urlsplit(target)
+                if parsed_target.scheme == "https" and parsed_target.netloc == "api.github.com":
+                    return github_api_get_json(target, token, redirect_depth + 1)
+        raise RuntimeError(
+            f"GitHub API request failed ({exc.code}) for {url}: {exc}"
+        ) from exc
+    except (urllib.error.URLError, TimeoutError, json.JSONDecodeError) as exc:
+        raise RuntimeError(f"Unable to verify GitHub repository via {url}: {exc}") from exc
+
+    if not isinstance(payload, (dict, list)):
+        raise RuntimeError(f"Unexpected GitHub API response while requesting {url}.")
+
+    # Some API clients surface GitHub's stable-ID rename redirect as JSON.
+    if isinstance(payload, dict) and payload.get("message") == "Moved Permanently":
+        target = str(payload.get("url") or "").strip()
+        parsed_target = urlsplit(target)
+        if (
+            parsed_target.scheme == "https"
+            and parsed_target.netloc == "api.github.com"
+            and parsed_target.path.startswith("/repositories/")
+        ):
+            return github_api_get_json(target, token, redirect_depth + 1)
+        raise RuntimeError(
+            f"GitHub reported a repository move but returned an unsafe redirect: {target!r}"
+        )
+    return payload
+
+
+def list_public_repository_keys(owner: str = MANAGED_GITHUB_OWNER) -> set[str]:
+    """Return public repository keys for an owner using GitHub's public repo listing."""
     token = os.environ.get("GITHUB_TOKEN", "").strip()
     page = 1
     public_keys: set[str] = set()
-
     while True:
         url = (
             f"{GITHUB_API_BASE}/users/{owner}/repos"
             f"?per_page=100&page={page}&type=owner"
         )
-        request = urllib.request.Request(url, method="GET")
-        request.add_header("Accept", "application/vnd.github+json")
-        request.add_header("X-GitHub-Api-Version", "2022-11-28")
-        request.add_header("User-Agent", "Theseus-Workshop-Public-Catalog-Sync")
-        if token:
-            request.add_header("Authorization", f"Bearer {token}")
-
-        try:
-            with urllib.request.urlopen(request, timeout=30) as response:
-                payload = json.loads(response.read().decode("utf-8"))
-        except (urllib.error.URLError, TimeoutError, json.JSONDecodeError) as exc:
-            raise RuntimeError(
-                f"Unable to verify public GitHub repositories for {owner}: {exc}"
-            ) from exc
-
+        payload = github_api_get_json(url, token)
         if not isinstance(payload, list):
             raise RuntimeError(
                 f"Unexpected GitHub repository-list response for {owner}; "
                 "catalog synchronization was stopped."
             )
-
         for item in payload:
             if not isinstance(item, dict) or item.get("private") is True:
                 continue
@@ -358,12 +388,63 @@ def list_public_repository_keys(owner: str = MANAGED_GITHUB_OWNER) -> set[str]:
             repo_owner = str((item.get("owner") or {}).get("login") or owner).strip()
             if name and repo_owner:
                 public_keys.add(f"{repo_owner.lower()}/{name.lower()}")
-
         if len(payload) < 100:
             break
         page += 1
-
     return public_keys
+
+
+def resolve_public_repository(owner: str, repo: str) -> str | None:
+    """Resolve an old repository name to its current public full_name.
+
+    A 404 or private result is excluded. Permission, rate-limit, and network
+    errors are raised so uncertain API responses never cause destructive removal.
+    """
+    token = os.environ.get("GITHUB_TOKEN", "").strip()
+    url = f"{GITHUB_API_BASE}/repos/{quote(owner, safe='')}/{quote(repo, safe='')}"
+    payload = github_api_get_json(url, token)
+    if payload is None or not isinstance(payload, dict) or payload.get("private") is not False:
+        return None
+    full_name = str(payload.get("full_name") or "").strip()
+    parts = full_name.split("/")
+    if len(parts) != 2 or not all(parts):
+        raise RuntimeError(
+            f"GitHub returned public repository metadata without a valid full_name for {owner}/{repo}."
+        )
+    return full_name
+
+
+def filter_private_repositories(
+    entries: Sequence[CatalogEntry],
+) -> tuple[List[CatalogEntry], List[str], List[tuple[str, str]]]:
+    """Keep public repositories, repair renamed URLs, and exclude inaccessible ones."""
+    public_keys = list_public_repository_keys()
+    visible: List[CatalogEntry] = []
+    excluded: List[str] = []
+    renamed: List[tuple[str, str]] = []
+
+    for entry in entries:
+        repo_key = github_repository_key(entry.repository_url)
+        if repo_key is None:
+            visible.append(entry)
+            continue
+        owner, repo = repo_key.split("/", 1)
+        if owner != MANAGED_GITHUB_OWNER.lower() or repo_key in public_keys:
+            visible.append(entry)
+            continue
+
+        canonical_full_name = resolve_public_repository(owner, repo)
+        if canonical_full_name is None:
+            excluded.append(repo_key)
+            continue
+        canonical_key = canonical_full_name.lower()
+        canonical_url = f"https://github.com/{canonical_full_name}"
+        if canonical_key != repo_key or entry.repository_url.rstrip("/") != canonical_url:
+            renamed.append((repo_key, canonical_key))
+            entry = replace(entry, repository_url=canonical_url)
+        visible.append(entry)
+
+    return visible, excluded, renamed
 
 
 def github_repository_key(url: str) -> str | None:
@@ -566,29 +647,51 @@ def sync_all_categories(
 ) -> int:
     """Enforce public-only repository visibility and sync all 9 category pages."""
     original_entries = load_catalog(csv_path)
-    entries, excluded_repositories = filter_private_repositories(original_entries)
+    entries, excluded_repositories, renamed_repositories = filter_private_repositories(
+        original_entries
+    )
+
+    if renamed_repositories:
+        print("[VISIBILITY] Updated renamed public repository URLs:")
+        for old_key, new_key in renamed_repositories:
+            print(f"  [RENAMED] {old_key} -> {new_key}")
 
     if excluded_repositories:
         print(
-            "[VISIBILITY] Excluding repositories not present in the public "
-            "GitHub repository listing:"
+            "[VISIBILITY] Excluding repositories not publicly accessible "
+            "under their current or redirected GitHub URL:"
         )
         for repo_key in excluded_repositories:
             print(f"  [HIDDEN] {repo_key}")
 
-        if check_only:
+    catalog_needs_update = bool(excluded_repositories or renamed_repositories)
+    if check_only and catalog_needs_update:
+        if renamed_repositories:
+            print(
+                f"[ERROR] {len(renamed_repositories)} renamed repository "
+                "URL(s) need canonical updates in tool-catalog.csv.",
+                file=sys.stderr,
+            )
+        if excluded_repositories:
             print(
                 f"[ERROR] {len(excluded_repositories)} non-public repository "
                 "entry/entries remain in tool-catalog.csv.",
                 file=sys.stderr,
             )
-            return 1
+        return 1
 
+    if catalog_needs_update:
         write_catalog(csv_path, entries)
-        print(
-            f"[OK] Removed {len(excluded_repositories)} non-public repository "
-            "entry/entries from catalog/tool-catalog.csv."
-        )
+        if renamed_repositories:
+            print(
+                f"[OK] Updated {len(renamed_repositories)} renamed repository "
+                "URL(s) in catalog/tool-catalog.csv."
+            )
+        if excluded_repositories:
+            print(
+                f"[OK] Removed {len(excluded_repositories)} non-public repository "
+                "entry/entries from catalog/tool-catalog.csv."
+            )
 
     grouped = group_entries_by_category(entries)
 
