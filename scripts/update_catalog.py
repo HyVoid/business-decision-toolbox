@@ -455,14 +455,22 @@ def run_discovery(
                     f"Confirmed in the public tool-catalog.csv on {today_iso}"
                 )
                 promoted_to_indexed.append(row["github_repo"])
-        elif status == "indexed" and slug not in public_by_slug:
-            row["status"] = "not_public"
-            row["review_notes"] = (
-                f"Removed from the public catalog on {today_iso} because the "
-                "repository is no longer publicly listed. It will return to "
-                "pending_review if it becomes public again."
-            )
-            visibility_removed.append(row["github_repo"])
+        elif status == "indexed":
+            if slug in public_by_slug:
+                row["status"] = "pending_review"
+                row["review_notes"] = (
+                    f"Repository is public but no longer present in the official "
+                    f"catalog as of {today_iso}; returned to human review."
+                )
+                visibility_reopened.append(row["github_repo"])
+            else:
+                row["status"] = "not_public"
+                row["review_notes"] = (
+                    f"Removed from the public catalog on {today_iso} because the "
+                    "repository is no longer publicly listed. It will return to "
+                    "pending_review if it becomes public again."
+                )
+                visibility_removed.append(row["github_repo"])
         elif status == "not_public" and slug in public_by_slug:
             row["status"] = "pending_review"
             row["review_notes"] = (
