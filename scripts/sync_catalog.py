@@ -389,7 +389,7 @@ def serialize_catalog(entries: Sequence[CatalogEntry]) -> str:
     from io import StringIO
 
     buffer = StringIO(newline="")
-    writer = csv.writer(buffer, lineterminator="\\n")
+    writer = csv.writer(buffer, lineterminator="\n")
     writer.writerow(REQUIRED_COLUMNS)
     for entry in entries:
         writer.writerow(
