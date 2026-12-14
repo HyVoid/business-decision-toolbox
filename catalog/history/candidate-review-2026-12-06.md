@@ -21,8 +21,8 @@ A candidate was approved when its README described a usable decision-support too
 
 | Repository | Primary category | Review rationale |
 | :--- | :--- | :--- |
-| [-3-statement-financial-forecast](https://github.com/HyVoid/-3-statement-financial-forecast) | Finance & Cash Flow | Integrated three-statement FP&A forecast, distinct from long-range startup unit-economics planning |
-| [3PL-logistics-invoicing-tracker](https://github.com/HyVoid/3PL-logistics-invoicing-tracker) | Inventory & Supply Chain | Warehouse rate-card billing and 3PL client invoice reconciliation |
+| [3-statement-financial-forecast](https://github.com/HyVoid/3-statement-financial-forecast) | Finance & Cash Flow | Integrated three-statement FP&A forecast, distinct from long-range startup unit-economics planning |
+| [Warehouse-Billing-tracker](https://github.com/HyVoid/Warehouse-Billing-tracker) | Inventory & Supply Chain | Warehouse rate-card billing and 3PL client invoice reconciliation |
 | [AIA-Construction-Estimating](https://github.com/HyVoid/AIA-Construction-Estimating) | Construction & Project Controls | AIA/CSI bid-to-budget, SOV, and post-award job-cost workflow |
 | [Amazon-Business-Review](https://github.com/HyVoid/Amazon-Business-Review) | E-commerce & Retail | Weekly Amazon WBR, SQP, and PPC root-cause analysis |
 | [commercial-plumbing-estimating](https://github.com/HyVoid/commercial-plumbing-estimating) | Construction & Project Controls | Trade-specific MEP estimating and commercial bid-pipeline controls |
