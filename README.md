@@ -47,9 +47,10 @@ Our free products are not limited demonstrations. Each tool is intended to deliv
 Explore the free and early-access collection directly on our store homepage. All listed free products can be obtained at no purchase cost using your email address, without payment or additional access requirements.
 
 → **[Checkout Free Tools on Our Store](https://theseusworkshop.com/landing/embed#free-tools)**
+→ **[Check Free Tools Product Update](https://github.com/HyVoid/business-decision-toolbox/discussions/5)**
 
 ### 2. Request a Google Sheets Copy (Alternative Access)
-If you prefer to obtain a free product via a Google Sheets download/access link rather than through Gumroad, post a request in [GitHub Discussions](https://github.com/HyVoid/business-decision-toolbox/discussions) with:
+If you prefer to obtain a free product via a Google Sheets download/access link rather than through Gumroad, post a request comment here in [GitHub Discussions](https://github.com/HyVoid/business-decision-toolbox/discussions/3) with:
 * The **product repository name or link**
 * The **email address** where you would like to receive the link
 
