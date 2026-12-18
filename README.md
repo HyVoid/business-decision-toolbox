@@ -102,7 +102,7 @@ We improve our tools continuously based on real-world working scenarios. Use the
 | :--- | :--- | :--- |
 | **Questions & Usage Help** | Usage questions, tool fit, workflow guidance, or Google Sheets access requests | [Discussions — Questions](https://github.com/HyVoid/business-decision-toolbox/discussions/categories/q-a) |
 | **Ideas & Workflow Suggestions** | Feature requests, cross-product improvements, or recurring business problems worth solving | [Discussions — Ideas](https://github.com/HyVoid/business-decision-toolbox/discussions/categories/ideas) |
-| **Product Updates** | Ongoing catalog announcements and maintenance updates | [Discussions — Announcements](https://github.com/HyVoid/business-decision-toolbox/discussions/categories/announcements) |
+| **Product Updates** | Ongoing catalog announcements and maintenance updates | [Discussions — Product Updates](https://github.com/HyVoid/business-decision-toolbox/discussions/categories/product-updates) |
 
 ### Reporting Issues (Directory vs. Individual Products)
 * **Directory or navigation issue** (broken link, wrong category, missing repository entry, duplicate listing): Please open a catalog issue in [this repository's Issues tab](https://github.com/HyVoid/business-decision-toolbox/issues).
