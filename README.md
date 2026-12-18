@@ -47,7 +47,6 @@ Our free products are not limited demonstrations. Each tool is intended to deliv
 Explore the free and early-access collection directly on our store homepage. All listed free products can be obtained at no purchase cost using your email address, without payment or additional access requirements.
 
 → **[Checkout Free Tools on Our Store](https://theseusworkshop.com/landing/embed#free-tools)**
-→ **[Check Free Tools Product Update](https://github.com/HyVoid/business-decision-toolbox/discussions/5)**
 
 ### 2. Request a Google Sheets Copy (Alternative Access)
 If you prefer to obtain a free product via a Google Sheets download/access link rather than through Gumroad, post a request comment here in [GitHub Discussions](https://github.com/HyVoid/business-decision-toolbox/discussions/3) with:
@@ -57,6 +56,12 @@ If you prefer to obtain a free product via a Google Sheets download/access link 
 We send the requested Google Sheets link within **24 hours** (this is a full alternative access route, not a restricted preview). You are also welcome to share any workflow improvements or features you would like to see added.
 
 > **Privacy & Compatibility Reminder:** GitHub Discussions are publicly visible. Please avoid posting confidential business data or sensitive personal information—you may format your email as `name [at] domain.com` or use a secondary address. For workbooks built with modern Excel dynamic array formulas, downloading the `.xlsx` version for desktop Excel 365 / 2021+ is recommended for full formula behavior.
+
+
+### 3. Track Free Tools Updates
+Our free tools are actively maintained rather than left as static templates. Visit the update hub to follow new free and early-access releases, Free Core improvements, and recent maintenance progress across all Excel and browser tools.
+
+→ **[Check Free Tools Product Updates](https://github.com/HyVoid/business-decision-toolbox/discussions/5)**
 
 ---
 
